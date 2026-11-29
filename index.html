@@ -203,9 +203,9 @@
   }
 
   function odkazyTydne() {                              // { prezentace: [url…], dialog: […], tony: […], quizlet: […], lekce }
-    var o = (stav.odkazy || [])[tyden], v = { prezentace: [], dialog: [], tony: [], quizlet: [] };
+    var o = (stav.odkazy || [])[tyden], v = { prezentace: [], dialog: [], tony: [], quizlet: [], psani: [] };
     if (!o || typeof o !== 'object') return v;
-    ['prezentace', 'dialog', 'tony', 'quizlet'].forEach(function (k) {
+    ['prezentace', 'dialog', 'tony', 'quizlet', 'psani'].forEach(function (k) {
       var x = o[k];
       v[k] = Array.isArray(x) ? x.filter(Boolean) : (x ? [x] : []);
     });
@@ -409,6 +409,11 @@
           az.target = '_blank'; az.rel = 'noopener';
           karta.appendChild(az);
         }
+        if (/psaní|znak/i.test(r.aktivita)) od.psani.forEach(function (u, i, vse) {   // šablona na psaní (PDF)
+          var ap = el('a', 'otevrit', 'Stáhnout šablonu na psaní' + (vse.length > 1 ? ' ' + (i + 1) : '') + ' ▸');
+          ap.href = u; ap.target = '_blank'; ap.rel = 'noopener';
+          karta.appendChild(ap);
+        });
       });
       s.appendChild(karta);
     });
