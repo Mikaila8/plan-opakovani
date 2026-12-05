@@ -129,6 +129,17 @@
           padding: 10px 18px; border: 0; border-radius: 999px; background: rgba(255,255,255,.85); color: #3a3f5c;
           cursor: pointer; z-index: 2; }
   #dech .d-cip[hidden] { display: none; }
+  .zalozky { display: flex; gap: 6px; margin: 0 0 12px; }
+  .zalozky button { flex: 1; padding: 8px 0; border: 1px solid var(--cara); border-radius: 12px; font: inherit; font-weight: 700;
+                    font-size: 14px; cursor: pointer; color: var(--text); background: var(--karta); }
+  .zalozky button.vybrana { background: var(--tyden); border-color: var(--tyden); color: #fff; }
+  .lekce-karta { background: var(--karta); border-radius: 18px; margin-bottom: 12px; padding: 12px 14px;
+                 box-shadow: 0 1px 3px rgba(30,50,60,.10); }
+  .lekce-karta h3 { margin: 0 0 8px; font-size: 17px; }
+  .lekce-karta a { display: inline-block; margin: 0 6px 6px 0; padding: 7px 11px; border-radius: 12px; background: var(--bg);
+                   color: var(--text); text-decoration: none; font-weight: 600; font-size: 14px; }
+  .varovani { padding: 10px 14px; border-radius: 12px; background: #fff4d6; color: #7a5600; font-size: 13px; margin-bottom: 12px; }
+  .varovani b { display: block; margin-bottom: 4px; }
 </style>
 </head>
 <body>
@@ -167,6 +178,9 @@
   </div>
   <p class="podtitul">Ťukni na úkol, když ho máš hotový.</p>
   <div class="zprava" id="zprava"></div>
+  <div class="varovani" id="varovani" style="display:none"></div>
+  <div class="zalozky" id="zalozky"><button id="zTyden" class="vybrana">Tento týden</button><button id="zLekce">Všechny lekce</button></div>
+  <div id="vsechny" style="display:none"></div>
   <div class="tydny" id="tydny"></div>
   <div class="odkazy" id="odkazy"></div>
   <div class="cesta" id="cesta" style="display:none"></div>
@@ -211,6 +225,7 @@
     });
     v.lekce = o.lekce;
     v.znaky = Array.isArray(o.znaky) ? o.znaky : [];   // znaky lekce na psaní (skript PSANI_ZNAKU.bat)
+    v.polozky = Array.isArray(o.polozky) ? o.polozky : [];   // od 4. 12. 2026: {den, typ, popis, url} z listů Tento týden / Materiály
     return v;
   }
 
@@ -221,6 +236,26 @@
     if (t.indexOf('prezentace') >= 0) return 'prezentace';
     if (t.indexOf('quizlet') >= 0) return 'quizlet';
     return '';
+  }
+
+  // ---- odkazy podle dnů (od 4. 12. 2026): list Tento týden (aktuální týden) / Materiály (minulé týdny) ----
+  var POPIS_TYPU = { 'Prezentace': 'Otevřít prezentaci', 'Dialog': 'Otevřít dialog', 'Tóny': 'Otevřít tóny',
+                     'Quizlet': 'Otevřít Quizlet', 'Psaní': 'Stáhnout šablonu na psaní' };
+  var IKONA_TYPU = { 'Prezentace': '📖', 'Dialog': '💬', 'Tóny': '🎧', 'Quizlet': '🃏', 'Psaní': '✍️' };
+  function celyTyden(den) { return /^celý týden/i.test(String(den).trim()); }
+  function stejnyDen(a, b) {
+    var ca = cisloDne(String(a).trim()), cb = cisloDne(String(b).trim());
+    if (ca !== null && cb !== null) return ca === cb;
+    return String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+  }
+  function patriKUkolu(typ, aktivita) {             // ke kterému úkolu dne odkaz patří
+    if (typ === 'Psaní') return /psaní|znak/i.test(aktivita);
+    return druhOdkazu(aktivita) === { 'Prezentace': 'prezentace', 'Dialog': 'dialog', 'Tóny': 'tony', 'Quizlet': 'quizlet' }[typ];
+  }
+  function odkazPolozky(p) {
+    var a = el('a', 'otevrit', (POPIS_TYPU[p.typ] || 'Otevřít') + (p.popis ? ' – ' + p.popis : '') + ' ▸');
+    a.href = p.url; a.target = '_blank'; a.rel = 'noopener';
+    return a;
   }
 
   var ANKI_ODKAZ = 'https://ankiweb.net/decks';      // Anki v prohlížeči – student musí být přihlášený
@@ -299,6 +334,7 @@
   function zkratkaDne(text) { var c = cisloDne(text); return c === null ? '•' : (c === 0 ? 'H' : String(c)); }
 
   function vykresli() {
+    if (zalozka === 'lekce') { vykresliLekce(); return; }   // aktualizace na pozadí nepřepne záložku
     var barva = BARVY_TYDNU[tyden % BARVY_TYDNU.length];
     document.documentElement.style.setProperty('--tyden', barva);
     document.documentElement.style.setProperty('--tyden-svetla', SVETLE_TYDNU[tyden % SVETLE_TYDNU.length]);
@@ -312,13 +348,19 @@
     dc.textContent = stav.dokChyba ? 'Odkazy z dokumentu se nepodařilo načíst: ' + stav.dokChyba : '';
     var ob = document.getElementById('odkazy');
     ob.innerHTML = '';
-    [['prezentace', '📖', 'Prezentace'], ['dialog', '💬', 'Dialog'], ['tony', '🎧', 'Tóny'], ['quizlet', '🃏', 'Quizlet']].forEach(function (p) {
-      od[p[0]].forEach(function (u, i, vse) {
-      var a = el('a', ''); a.href = u; a.target = '_blank'; a.rel = 'noopener';
-      a.appendChild(el('b', '', p[1])); a.appendChild(el('span', '', p[2] + (vse.length > 1 ? ' ' + (i + 1) : '')));
+    od.polozky.filter(function (p) { return celyTyden(p.den); }).forEach(function (p) {   // „Celý týden“ = tlačítka nahoře
+      var a = el('a', ''); a.href = p.url; a.target = '_blank'; a.rel = 'noopener';
+      a.appendChild(el('b', '', IKONA_TYPU[p.typ] || '🔗')); a.appendChild(el('span', '', p.popis || p.typ));
       ob.appendChild(a);
-      });
     });
+    var vb = document.getElementById('varovani');          // varování jen v náhledu lektorky
+    var varovani = (typeof NAHLED !== 'undefined' && NAHLED && stav.varovani) ? stav.varovani : [];
+    vb.style.display = varovani.length ? 'block' : 'none';
+    vb.innerHTML = '';
+    if (varovani.length) {
+      vb.appendChild(el('b', '', 'Pro lektorku (student nevidí):'));
+      varovani.forEach(function (v) { vb.appendChild(el('div', '', '• ' + v)); });
+    }
 
     var celkem = ukoly().length;
     var tl = document.getElementById('tydny');
@@ -377,6 +419,8 @@
       else if (uk.length) hlava.appendChild(el('span', 'hotovo-dne',
         uk.filter(function (r) { return r.hotovo[tyden]; }).length + '/' + uk.length));
       karta.appendChild(hlava);
+      var polozkyDne = od.polozky.filter(function (p) { return !celyTyden(p.den) && stejnyDen(p.den, g.den); });
+      var umisteno = [];
       g.radky.forEach(function (r) {
         if (r.volno) { karta.appendChild(el('div', 'volno', '💤 Volno – dnes žádná čínština.')); return; }
         var b = el('button', 'ukol' + (r.hotovo[tyden] ? ' hotovo' : ''));
@@ -390,12 +434,10 @@
         b.appendChild(el('span', 'policko'));
         b.onclick = function () { prepni(r, b); };
         karta.appendChild(b);
-        var druh = druhOdkazu(r.aktivita);
-        if (druh) od[druh].forEach(function (u, i, vse) {
-          var a = el('a', 'otevrit', 'Otevřít ' + { prezentace: 'prezentaci', dialog: 'dialog', tony: 'tóny', quizlet: 'Quizlet' }[druh] +
-                      (vse.length > 1 ? ' ' + (i + 1) : '') + ' ▸');
-          a.href = u; a.target = '_blank'; a.rel = 'noopener';
-          karta.appendChild(a);
+        polozkyDne.forEach(function (p, i) {                   // odkazy dne pod úkol stejného typu
+          if (umisteno[i] || !patriKUkolu(p.typ, r.aktivita)) return;
+          umisteno[i] = true;
+          karta.appendChild(odkazPolozky(p));
         });
         if (/anki/i.test(r.aktivita)) {                         // Anki ve webovém prohlížeči (AnkiWeb)
           var aa = el('a', 'otevrit', 'Otevřít Anki ▸');
@@ -409,13 +451,54 @@
           az.target = '_blank'; az.rel = 'noopener';
           karta.appendChild(az);
         }
-        if (/psaní|znak/i.test(r.aktivita)) od.psani.forEach(function (u, i, vse) {   // šablona na psaní (PDF)
-          var ap = el('a', 'otevrit', 'Stáhnout šablonu na psaní' + (vse.length > 1 ? ' ' + (i + 1) : '') + ' ▸');
-          ap.href = u; ap.target = '_blank'; ap.rel = 'noopener';
-          karta.appendChild(ap);
-        });
       });
+      polozkyDne.forEach(function (p, i) { if (!umisteno[i]) karta.appendChild(odkazPolozky(p)); });   // bez úkolu stejného typu = na konec dne
       s.appendChild(karta);
+    });
+  }
+
+  // ---- záložky Tento týden / Všechny lekce (od 4. 12. 2026) ----
+  var zalozka = 'tyden';
+  function prepniZalozku(z) {
+    zalozka = z;
+    document.getElementById('zTyden').className = z === 'tyden' ? 'vybrana' : '';
+    document.getElementById('zLekce').className = z === 'lekce' ? 'vybrana' : '';
+    ['tydny', 'odkazy', 'cesta', 'seznam'].forEach(function (id) {
+      var e = document.getElementById(id);
+      if (z === 'lekce') { e.dataset.skryto = '1'; e.style.display = 'none'; }
+      else if (e.dataset.skryto) { delete e.dataset.skryto; e.style.display = ''; }
+    });
+    var v = document.getElementById('vsechny');
+    v.style.display = z === 'lekce' ? 'block' : 'none';
+    if (z === 'lekce') vykresliLekce();
+    else if (stav) vykresli();
+  }
+  document.getElementById('zTyden').onclick = function () { prepniZalozku('tyden'); };
+  document.getElementById('zLekce').onclick = function () { prepniZalozku('lekce'); };
+
+  function vykresliLekce() {                       // všechny lekce z listu Materiály, od nejnovější
+    var v = document.getElementById('vsechny');
+    v.innerHTML = '';
+    var lekce = (stav && stav.vsechnyLekce) || [];
+    if (!lekce.length) { v.appendChild(el('div', 'nacitani', 'Zatím tu nejsou žádné materiály.')); return; }
+    lekce.forEach(function (l) {
+      var k = el('div', 'lekce-karta');
+      k.appendChild(el('h3', '', 'Lekce ' + l.lekce));
+      var popisky = (l.polozky || []).map(function (p) { return p.typ + (p.popis ? ' – ' + p.popis : ''); });
+      (l.polozky || []).forEach(function (p, i) {
+        var stejne = popisky.filter(function (x) { return x === popisky[i]; }).length;   // stejný popis víckrát -> číslovat
+        var poradi = popisky.slice(0, i + 1).filter(function (x) { return x === popisky[i]; }).length;
+        var a = el('a', '', (IKONA_TYPU[p.typ] || '🔗') + ' ' + popisky[i] + (stejne > 1 ? ' ' + poradi : ''));
+        a.href = p.url; a.target = '_blank'; a.rel = 'noopener';
+        k.appendChild(a);
+      });
+      if (l.znaky && l.znaky.length) {
+        var az = el('a', '', '✍️ Animace znaků');
+        az.href = 'znaky.html?l=' + encodeURIComponent(l.lekce) + '&d=' + encodeURIComponent(JSON.stringify(l.znaky));
+        az.target = '_blank'; az.rel = 'noopener';
+        k.appendChild(az);
+      }
+      v.appendChild(k);
     });
   }
 
