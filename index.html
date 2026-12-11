@@ -224,6 +224,9 @@
       v[k] = Array.isArray(x) ? x.filter(Boolean) : (x ? [x] : []);
     });
     v.lekce = o.lekce;
+    v.titul = o.titul || (o.lekce ? 'Lekce ' + o.lekce : '');   // U47: číslo lekce studenta
+    v.bezHodiny = o.bezHodiny || '';                            // U47: týden bez hodiny -> materiály poslední lekce
+    v.lekceZnaku = o.lekceZnaku || o.lekce;
     v.znaky = Array.isArray(o.znaky) ? o.znaky : [];   // znaky lekce na psaní (skript PSANI_ZNAKU.bat)
     v.polozky = Array.isArray(o.polozky) ? o.polozky : [];   // od 4. 12. 2026: {den, typ, popis, url} z listů Tento týden / Materiály
     return v;
@@ -381,10 +384,13 @@
     cesta.innerHTML = '';
     var h = hotovoVTydnu(tyden);
     var hl = el('div', 'cesta-hlava');
-    hl.innerHTML = '<span>Cesta ' + (tyden + 1) + '. týdnem' + (od.lekce ? ' · lekce ' + od.lekce : '') +
+    hl.innerHTML = '<span>Cesta ' + (tyden + 1) + '. týdnem' + (od.bezHodiny ? ' · bez hodiny' : (od.titul ? ' · ' + od.titul.toLowerCase() : '')) +
       '</span><span>Hotovo <b>' + h + ' z ' + celkem + '</b>' +
       (h === celkem && celkem ? ' 🏆' : '') + '</span>';
     cesta.appendChild(hl);
+    if (od.bezHodiny) {                                  // U47: týden bez hodiny
+      cesta.appendChild(el('div', 'cesta-hlava', 'Tento týden bez hodiny – zopakuj si ' + od.bezHodiny.replace(/^Lekce/, 'lekci') + '.'));
+    }
     var zast = el('div', 'zastavky');
     var ujeto = el('div', 'ujeto'); zast.appendChild(ujeto);
     var posledniHotova = -1;
@@ -446,7 +452,8 @@
         }
         if (/psaní|znak/i.test(r.aktivita) && od.znaky.length) {   // animace znaků lekce
           var az = el('a', 'otevrit', 'Otevřít animace znaků ▸');
-          az.href = 'znaky.html?l=' + encodeURIComponent(od.lekce || '') +
+          az.href = 'znaky.html?l=' + encodeURIComponent(od.lekceZnaku || od.lekce || '') +
+                    '&n=' + encodeURIComponent(od.bezHodiny || od.titul || '') +
                     '&d=' + encodeURIComponent(JSON.stringify(od.znaky));
           az.target = '_blank'; az.rel = 'noopener';
           karta.appendChild(az);
@@ -483,7 +490,7 @@
     if (!lekce.length) { v.appendChild(el('div', 'nacitani', 'Zatím tu nejsou žádné materiály.')); return; }
     lekce.forEach(function (l) {
       var k = el('div', 'lekce-karta');
-      k.appendChild(el('h3', '', 'Lekce ' + l.lekce));
+      k.appendChild(el('h3', '', l.titul || ('Lekce ' + l.lekce)));
       var popisky = (l.polozky || []).map(function (p) { return p.typ + (p.popis ? ' – ' + p.popis : ''); });
       (l.polozky || []).forEach(function (p, i) {
         var stejne = popisky.filter(function (x) { return x === popisky[i]; }).length;   // stejný popis víckrát -> číslovat
@@ -494,7 +501,8 @@
       });
       if (l.znaky && l.znaky.length) {
         var az = el('a', '', '✍️ Animace znaků');
-        az.href = 'znaky.html?l=' + encodeURIComponent(l.lekce) + '&d=' + encodeURIComponent(JSON.stringify(l.znaky));
+        az.href = 'znaky.html?l=' + encodeURIComponent(l.lekce) + '&n=' + encodeURIComponent(l.titul || '') +
+                  '&d=' + encodeURIComponent(JSON.stringify(l.znaky));
         az.target = '_blank'; az.rel = 'noopener';
         k.appendChild(az);
       }
