@@ -82,6 +82,7 @@
   // Data přicházejí v odkazu ze stránky Plán opakování: ?l=10&d=[{"z":"吃","p":"chī","s":"吃","c":"jíst"}, …]
   var param = new URLSearchParams(location.search);
   var lekce = param.get('l') || '';
+  var titul = param.get('n') || (lekce ? 'Lekce ' + lekce : '');   // U47: číslo lekce studenta
   var znaky = [];
   try { znaky = JSON.parse(param.get('d') || '[]'); } catch (e) { znaky = []; }
   znaky = znaky.filter(function (z) { return z && z.z; });
@@ -180,7 +181,7 @@
   $('predchozi').onclick = function () { if (index > 0) ukaz(index - 1); };
   $('dalsi').onclick = function () { if (index < znaky.length - 1) ukaz(index + 1); };
 
-  $('podtitul').textContent = lekce ? 'Lekce ' + lekce + ' · ' + znaky.length + ' znaků' : znaky.length + ' znaků';
+  $('podtitul').textContent = titul ? titul + ' · ' + znaky.length + ' znaků' : znaky.length + ' znaků';
   if (!znaky.length) {
     $('obsah').innerHTML = '<div class="chyba">Pro tuto lekci zatím nejsou znaky. Otevři stránku z Plánu opakování.</div>';
   } else {
