@@ -19,11 +19,11 @@
   .podtitul { color: var(--slaby); font-size: 14px; margin: 0 0 14px; }
   .odkazy { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
   .odkazy:empty { display: none; }
-  .odkazy a { flex: 1 1 28%; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  .odkazy a { flex: 1 1 28%; min-width: 0; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px;
               text-decoration: none; padding: 9px 2px 8px; border-radius: 14px; background: var(--karta);
               color: var(--text); font-weight: 700; font-size: 13px; white-space: nowrap;
               box-shadow: 0 1px 3px rgba(30,50,60,.12); }
-  .odkazy a b { font-size: 20px; line-height: 1.1; }
+  .odkazy a b { font-size: 18px; line-height: 1.1; flex: none; }
   .odkazy a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; box-sizing: border-box; }
   .tydny { display: flex; gap: 6px; margin-bottom: 12px; }
   .tydny button { flex: 1; padding: 9px 0 7px; border: 0; border-radius: 14px; font: inherit;
@@ -131,11 +131,12 @@
           cursor: pointer; z-index: 2; }
   #dech .d-cip[hidden] { display: none; }
   .zalozky { display: flex; gap: 6px; margin: 0 0 12px; }
-  .soupis { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 12px; padding: 9px 12px;
-            border: 1px solid var(--tyden); border-radius: 12px; background: var(--tyden-svetla); color: var(--tyden);
-            font-weight: 700; font-size: 14px; text-decoration: none; }
+  .zalozky { display: none !important; }          /* 16. 12. 2026: záložky Tento týden / Všechny lekce skryté (Mikaila) */
+  .vpravo { flex: none; display: flex; align-items: center; gap: 8px; align-self: flex-end; margin-bottom: 4px; }
+  .soupis { flex: none; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
+            border: 2px solid #f4b942; border-radius: 10px; background: var(--karta); color: #9a6b00;
+            font-weight: 800; font-size: 17px; text-decoration: none; box-shadow: 0 1px 3px rgba(30,50,60,.12); }
   .soupis[hidden] { display: none; }
-  .soupis svg { width: 16px; height: 16px; flex: none; }
   .zalozky button { flex: 1; padding: 8px 0; border: 1px solid var(--cara); border-radius: 12px; font: inherit; font-weight: 700;
                     font-size: 14px; cursor: pointer; color: var(--text); background: var(--karta); }
   .zalozky button.vybrana { background: var(--tyden); border-color: var(--tyden); color: #fff; }
@@ -180,14 +181,14 @@
   <div class="zahlavi">
     <div><p class="pozdrav" id="pozdrav"></p>
     <h1>Plán opakování</h1></div>
-    <div class="serie" id="serie" style="display:none"><b id="serieCislo">0</b><span id="serieText">dny v řadě</span></div>
+    <div class="vpravo">
+      <div class="serie" id="serie" style="display:none"><b id="serieCislo">0</b><span id="serieText">dny v řadě</span></div>
+      <a class="soupis" id="soupis" target="_blank" rel="noopener" title="Materiály k lekcím" aria-label="Materiály k lekcím" hidden>M</a>
+    </div>
   </div>
   <p class="podtitul">Ťukni na úkol, když ho máš hotový.</p>
   <div class="zprava" id="zprava"></div>
   <div class="varovani" id="varovani" style="display:none"></div>
-  <a class="soupis" id="soupis" target="_blank" rel="noopener" hidden>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h6"/></svg>
-    <span>Materiály k lekcím</span></a>
   <div class="zalozky" id="zalozky"><button id="zTyden" class="vybrana">Tento týden</button><button id="zLekce">Všechny lekce</button></div>
   <div id="vsechny" style="display:none"></div>
   <div class="tydny" id="tydny"></div>
