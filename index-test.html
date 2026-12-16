@@ -251,7 +251,8 @@
     if (ca !== null && cb !== null) return ca === cb;
     return String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
   }
-  function patriKUkolu(typ, aktivita) {             // ke kterému úkolu dne odkaz patří
+  function patriKUkolu(typ, aktivita, typUkolu) {   // ke kterému úkolu dne odkaz patří
+    if (typUkolu !== undefined) return !!typUkolu && typUkolu === typ;   // U48: podle Typu úkolu (sloupec E)
     if (typ === 'Psaní') return /psaní|znak/i.test(aktivita);
     return druhOdkazu(aktivita) === { 'Prezentace': 'prezentace', 'Dialog': 'dialog', 'Tóny': 'tony', 'Quizlet': 'quizlet' }[typ];
   }
@@ -284,6 +285,15 @@
     if (k.indexOf('večer') >= 0) return '🌙';
     if (k.indexOf('hodin') >= 0) return '🏫';
     return '•';
+  }
+  function ikonaUkolu(r) {                             // U48 (16. 12. 2026): ikona podle Typu úkolu (sloupec E)
+    if (r.typ) return IKONA_TYPU[r.typ] || '⭐';
+    if (r.typ === undefined) return ikonaAktivity(r.aktivita);   // starší skript bez Typu
+    var a = String(r.aktivita).toLowerCase();             // bez Typu: aplikace podle klíčového slova
+    if (a.indexOf('anki') >= 0) return '🧠';
+    if (a.indexOf('znak') >= 0) return '✍️';
+    if (a.indexOf('doplň') >= 0) return '🧩';
+    return '⭐';
   }
   function ikonaAktivity(akt) {
     var a = String(akt).toLowerCase();
@@ -437,7 +447,7 @@
       radkyDne.forEach(function (r) {
         if (r.volno) { karta.appendChild(el('div', 'volno', '💤 Volno – dnes žádná čínština.')); return; }
         var b = el('button', 'ukol' + (r.hotovo[tyden] ? ' hotovo' : ''));
-        b.appendChild(el('span', 'ikona', ikonaAktivity(r.aktivita)));
+        b.appendChild(el('span', 'ikona', ikonaUkolu(r)));
         var txt = el('span', 'text');
         var k = String(r.kdy).toLowerCase();
         if (!jedenBlok) txt.appendChild(el('span', 'kdy' + (k.indexOf('ráno') >= 0 ? ' rano' : (k.indexOf('večer') >= 0 ? ' vecer' : '')), r.kdy));
@@ -448,7 +458,7 @@
         b.onclick = function () { prepni(r, b); };
         karta.appendChild(b);
         polozkyDne.forEach(function (p, i) {                   // odkazy dne pod úkol stejného typu
-          if (umisteno[i] || !patriKUkolu(p.typ, r.aktivita)) return;
+          if (umisteno[i] || !patriKUkolu(p.typ, r.aktivita, r.typ)) return;
           umisteno[i] = true;
           karta.appendChild(odkazPolozky(p));
         });
@@ -457,7 +467,7 @@
           aa.href = ankiOdkaz(); aa.target = '_blank'; aa.rel = 'noopener';
           karta.appendChild(aa);
         }
-        if (/psaní|znak/i.test(r.aktivita) && od.znaky.length) {   // animace znaků lekce
+        if ((r.typ === undefined ? /psaní|znak/i : /znak/i).test(r.aktivita) && od.znaky.length) {   // animace znaků lekce (U48: klíčové slovo Znak)
           var az = el('a', 'otevrit', 'Otevřít animace znaků ▸');
           az.href = 'znaky.html?l=' + encodeURIComponent(od.lekceZnaku || od.lekce || '') +
                     '&n=' + encodeURIComponent(od.bezHodiny || od.titul || '') +
