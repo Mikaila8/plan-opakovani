@@ -130,6 +130,11 @@
           cursor: pointer; z-index: 2; }
   #dech .d-cip[hidden] { display: none; }
   .zalozky { display: flex; gap: 6px; margin: 0 0 12px; }
+  .soupis { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 12px; padding: 9px 12px;
+            border: 1px solid var(--tyden); border-radius: 12px; background: var(--tyden-svetla); color: var(--tyden);
+            font-weight: 700; font-size: 14px; text-decoration: none; }
+  .soupis[hidden] { display: none; }
+  .soupis svg { width: 16px; height: 16px; flex: none; }
   .zalozky button { flex: 1; padding: 8px 0; border: 1px solid var(--cara); border-radius: 12px; font: inherit; font-weight: 700;
                     font-size: 14px; cursor: pointer; color: var(--text); background: var(--karta); }
   .zalozky button.vybrana { background: var(--tyden); border-color: var(--tyden); color: #fff; }
@@ -179,6 +184,9 @@
   <p class="podtitul">Ťukni na úkol, když ho máš hotový.</p>
   <div class="zprava" id="zprava"></div>
   <div class="varovani" id="varovani" style="display:none"></div>
+  <a class="soupis" id="soupis" target="_blank" rel="noopener" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h6"/></svg>
+    <span>Materiály k lekcím</span></a>
   <div class="zalozky" id="zalozky"><button id="zTyden" class="vybrana">Tento týden</button><button id="zLekce">Všechny lekce</button></div>
   <div id="vsechny" style="display:none"></div>
   <div class="tydny" id="tydny"></div>
@@ -347,7 +355,12 @@
 
   function zkratkaDne(text) { var c = cisloDne(text); return c === null ? '•' : (c === 0 ? 'H' : String(c)); }
 
+  function zobrazSoupis() {                        // tlačítko na soupis pro studenta (dokument z L15), U48 16. 12. 2026
+    var a = document.getElementById('soupis');
+    if (stav && stav.soupis) { a.href = stav.soupis; a.hidden = false; } else a.hidden = true;
+  }
   function vykresli() {
+    zobrazSoupis();
     if (zalozka === 'lekce') { vykresliLekce(); return; }   // aktualizace na pozadí nepřepne záložku
     var barva = BARVY_TYDNU[tyden % BARVY_TYDNU.length];
     document.documentElement.style.setProperty('--tyden', barva);
