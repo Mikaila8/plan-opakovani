@@ -17,13 +17,14 @@
   .pozdrav { font-size: 14px; color: var(--slaby); margin: 0; }
   h1 { font-size: 26px; margin: 2px 0 2px; letter-spacing: -.01em; }
   .podtitul { color: var(--slaby); font-size: 14px; margin: 0 0 14px; }
-  .odkazy { display: flex; gap: 8px; margin: 0 0 14px; }
+  .odkazy { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
   .odkazy:empty { display: none; }
-  .odkazy a { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  .odkazy a { flex: 1 1 28%; min-width: 0; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px;
               text-decoration: none; padding: 9px 2px 8px; border-radius: 14px; background: var(--karta);
               color: var(--text); font-weight: 700; font-size: 13px; white-space: nowrap;
               box-shadow: 0 1px 3px rgba(30,50,60,.12); }
-  .odkazy a b { font-size: 20px; line-height: 1.1; }
+  .odkazy a b { font-size: 18px; line-height: 1.1; flex: none; }
+  .odkazy a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; box-sizing: border-box; }
   .tydny { display: flex; gap: 6px; margin-bottom: 12px; }
   .tydny button { flex: 1; padding: 9px 0 7px; border: 0; border-radius: 14px; font: inherit;
                   font-weight: 700; font-size: 14px; cursor: pointer; color: var(--text); background: #e6e8ee; }
@@ -130,6 +131,12 @@
           cursor: pointer; z-index: 2; }
   #dech .d-cip[hidden] { display: none; }
   .zalozky { display: flex; gap: 6px; margin: 0 0 12px; }
+  .zalozky { display: none !important; }          /* 16. 12. 2026: záložky Tento týden / Všechny lekce skryté (Mikaila) */
+  .vpravo { flex: none; display: flex; align-items: center; gap: 8px; align-self: flex-end; margin-bottom: 4px; }
+  .soupis { flex: none; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
+            border: 2px solid #f4b942; border-radius: 10px; background: var(--karta); color: #9a6b00;
+            font-weight: 800; font-size: 17px; text-decoration: none; box-shadow: 0 1px 3px rgba(30,50,60,.12); }
+  .soupis[hidden] { display: none; }
   .zalozky button { flex: 1; padding: 8px 0; border: 1px solid var(--cara); border-radius: 12px; font: inherit; font-weight: 700;
                     font-size: 14px; cursor: pointer; color: var(--text); background: var(--karta); }
   .zalozky button.vybrana { background: var(--tyden); border-color: var(--tyden); color: #fff; }
@@ -174,7 +181,10 @@
   <div class="zahlavi">
     <div><p class="pozdrav" id="pozdrav"></p>
     <h1>Plán opakování</h1></div>
-    <div class="serie" id="serie" style="display:none"><b id="serieCislo">0</b><span id="serieText">dny v řadě</span></div>
+    <div class="vpravo">
+      <div class="serie" id="serie" style="display:none"><b id="serieCislo">0</b><span id="serieText">dny v řadě</span></div>
+      <a class="soupis" id="soupis" target="_blank" rel="noopener" title="Materiály k lekcím" aria-label="Materiály k lekcím" hidden>M</a>
+    </div>
   </div>
   <p class="podtitul">Ťukni na úkol, když ho máš hotový.</p>
   <div class="zprava" id="zprava"></div>
@@ -347,7 +357,12 @@
 
   function zkratkaDne(text) { var c = cisloDne(text); return c === null ? '•' : (c === 0 ? 'H' : String(c)); }
 
+  function zobrazSoupis() {                        // tlačítko na soupis pro studenta (dokument z L15), U48 16. 12. 2026
+    var a = document.getElementById('soupis');
+    if (stav && stav.soupis) { a.href = stav.soupis; a.hidden = false; } else a.hidden = true;
+  }
   function vykresli() {
+    zobrazSoupis();
     if (zalozka === 'lekce') { vykresliLekce(); return; }   // aktualizace na pozadí nepřepne záložku
     var barva = BARVY_TYDNU[tyden % BARVY_TYDNU.length];
     document.documentElement.style.setProperty('--tyden', barva);
@@ -362,9 +377,18 @@
     dc.textContent = stav.dokChyba ? 'Odkazy z dokumentu se nepodařilo načíst: ' + stav.dokChyba : '';
     var ob = document.getElementById('odkazy');
     ob.innerHTML = '';
-    od.polozky.filter(function (p) { return celyTyden(p.den); }).forEach(function (p) {   // „Celý týden“ = tlačítka nahoře
-      var a = el('a', ''); a.href = p.url; a.target = '_blank'; a.rel = 'noopener';
-      a.appendChild(el('b', '', IKONA_TYPU[p.typ] || '🔗')); a.appendChild(el('span', '', p.popis || p.typ));
+    // dlaždice nahoře (16. 12. 2026): Prezentace, Dialog, Tóny týdne (i když patří ke dni – zůstanou i pod úkolem)
+    // + odkazy s Dnem „Celý týden“; každý odkaz jen jednou
+    var NAHORE = ['Prezentace', 'Dialog', 'Tóny'], videno = {}, dlazdice = [];
+    NAHORE.forEach(function (typ) {
+      var tyto = od.polozky.filter(function (p) { return p.typ === typ && p.url && !videno[p.url] && (videno[p.url] = 1); });
+      tyto.forEach(function (p, i) { dlazdice.push({ p: p, text: p.popis || (tyto.length > 1 ? typ + ' ' + (i + 1) : typ) }); });
+    });
+    od.polozky.filter(function (p) { return celyTyden(p.den) && p.url && !videno[p.url] && (videno[p.url] = 1); })
+      .forEach(function (p) { dlazdice.push({ p: p, text: p.popis || p.typ }); });
+    dlazdice.forEach(function (d) {
+      var a = el('a', ''); a.href = d.p.url; a.target = '_blank'; a.rel = 'noopener'; a.title = d.text;
+      a.appendChild(el('b', '', IKONA_TYPU[d.p.typ] || '🔗')); a.appendChild(el('span', '', d.text));
       ob.appendChild(a);
     });
     var vb = document.getElementById('varovani');          // varování jen v náhledu lektorky
@@ -1018,5 +1042,3 @@ var DECH_PRO_STUDENTA = false;                           // false = kotva jen v 
 
 </body>
 </html>
-
-
