@@ -251,7 +251,8 @@
     if (ca !== null && cb !== null) return ca === cb;
     return String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
   }
-  function patriKUkolu(typ, aktivita) {             // ke kterému úkolu dne odkaz patří
+  function patriKUkolu(typ, aktivita, typUkolu) {   // ke kterému úkolu dne odkaz patří
+    if (typUkolu !== undefined) return !!typUkolu && typUkolu === typ;   // U48: podle Typu úkolu (sloupec E)
     if (typ === 'Psaní') return /psaní|znak/i.test(aktivita);
     return druhOdkazu(aktivita) === { 'Prezentace': 'prezentace', 'Dialog': 'dialog', 'Tóny': 'tony', 'Quizlet': 'quizlet' }[typ];
   }
@@ -285,6 +286,15 @@
     if (k.indexOf('hodin') >= 0) return '🏫';
     return '•';
   }
+  function ikonaUkolu(r) {                             // U48 (16. 12. 2026): ikona podle Typu úkolu (sloupec E)
+    if (r.typ) return IKONA_TYPU[r.typ] || '⭐';
+    if (r.typ === undefined) return ikonaAktivity(r.aktivita);   // starší skript bez Typu
+    var a = String(r.aktivita).toLowerCase();             // bez Typu: aplikace podle klíčového slova
+    if (a.indexOf('anki') >= 0) return '🧠';
+    if (a.indexOf('znak') >= 0) return '✍️';
+    if (a.indexOf('doplň') >= 0) return '🧩';
+    return '⭐';
+  }
   function ikonaAktivity(akt) {
     var a = String(akt).toLowerCase();
     if (a.indexOf('tóny') >= 0) return '🎧';
@@ -293,6 +303,7 @@
     if (a.indexOf('anki') >= 0) return '🧠';
     if (a.indexOf('quizlet') >= 0) return '🃏';
     if (a.indexOf('psaní') >= 0) return '✍️';
+    if (a.indexOf('doplň') >= 0) return '🧩';            // Doplň slovo (U48, od 15. 12. 2026)
     if (a.indexOf('vět') >= 0) return '📝';
     return '⭐';
   }
@@ -427,13 +438,19 @@
       karta.appendChild(hlava);
       var polozkyDne = od.polozky.filter(function (p) { return !celyTyden(p.den) && stejnyDen(p.den, g.den); });
       var umisteno = [];
-      g.radky.forEach(function (r) {
+      // Počet cv./den = 1 (U48, H1 listu Tento týden): jeden blok za den – ranní úkoly napřed, bez štítků Ráno / Večer
+      var jedenBlok = stav.pocetCv === 1;
+      var radkyDne = !jedenBlok ? g.radky : g.radky.map(function (r, i) { return [r, i]; }).sort(function (a, b) {
+        var ra = String(a[0].kdy).toLowerCase().indexOf('ráno') >= 0 ? 0 : 1, rb = String(b[0].kdy).toLowerCase().indexOf('ráno') >= 0 ? 0 : 1;
+        return (ra - rb) || (a[1] - b[1]);
+      }).map(function (x) { return x[0]; });
+      radkyDne.forEach(function (r) {
         if (r.volno) { karta.appendChild(el('div', 'volno', '💤 Volno – dnes žádná čínština.')); return; }
         var b = el('button', 'ukol' + (r.hotovo[tyden] ? ' hotovo' : ''));
-        b.appendChild(el('span', 'ikona', ikonaAktivity(r.aktivita)));
+        b.appendChild(el('span', 'ikona', ikonaUkolu(r)));
         var txt = el('span', 'text');
         var k = String(r.kdy).toLowerCase();
-        txt.appendChild(el('span', 'kdy' + (k.indexOf('ráno') >= 0 ? ' rano' : (k.indexOf('večer') >= 0 ? ' vecer' : '')), r.kdy));
+        if (!jedenBlok) txt.appendChild(el('span', 'kdy' + (k.indexOf('ráno') >= 0 ? ' rano' : (k.indexOf('večer') >= 0 ? ' vecer' : '')), r.kdy));
         txt.appendChild(el('div', 'nazev', r.aktivita));
         b.appendChild(txt);
         b.appendChild(el('span', 'cas', r.cas));
@@ -441,7 +458,7 @@
         b.onclick = function () { prepni(r, b); };
         karta.appendChild(b);
         polozkyDne.forEach(function (p, i) {                   // odkazy dne pod úkol stejného typu
-          if (umisteno[i] || !patriKUkolu(p.typ, r.aktivita)) return;
+          if (umisteno[i] || !patriKUkolu(p.typ, r.aktivita, r.typ)) return;
           umisteno[i] = true;
           karta.appendChild(odkazPolozky(p));
         });
@@ -450,13 +467,19 @@
           aa.href = ankiOdkaz(); aa.target = '_blank'; aa.rel = 'noopener';
           karta.appendChild(aa);
         }
-        if (/psaní|znak/i.test(r.aktivita) && od.znaky.length) {   // animace znaků lekce
+        if ((r.typ === undefined ? /psaní|znak/i : /znak/i).test(r.aktivita) && od.znaky.length) {   // animace znaků lekce (U48: klíčové slovo Znak)
           var az = el('a', 'otevrit', 'Otevřít animace znaků ▸');
           az.href = 'znaky.html?l=' + encodeURIComponent(od.lekceZnaku || od.lekce || '') +
                     '&n=' + encodeURIComponent(od.bezHodiny || od.titul || '') +
                     '&d=' + encodeURIComponent(JSON.stringify(od.znaky));
           az.target = '_blank'; az.rel = 'noopener';
           karta.appendChild(az);
+        }
+        if (/doplň/i.test(r.aktivita) && ID) {                  // cvičení s větami (U48, od 15. 12. 2026)
+          var av = el('a', 'otevrit', 'Otevřít cvičení Doplň slovo ▸');
+          av.href = 'vety.html?' + ODKAZ;
+          av.target = '_blank'; av.rel = 'noopener';
+          karta.appendChild(av);
         }
       });
       polozkyDne.forEach(function (p, i) { if (!umisteno[i]) karta.appendChild(odkazPolozky(p)); });   // bez úkolu stejného typu = na konec dne
@@ -657,9 +680,14 @@
       });
   }
 
-  // Adresa skriptu studenta: odkaz ve tvaru …/plan-opakovani/?id=AKfycb…  (ID z URL webové aplikace)
-  var ID = new URLSearchParams(location.search).get('id') || '';
-  var API = 'https://script.google.com/macros/s/' + encodeURIComponent(ID) + '/exec';
+  // Odkaz studenta (U48, od 15. 12. 2026): …/plan-opakovani/?k=Jmeno-xxxxxxxx = společný skript (SPOLECNY) + klíč;
+  // starý tvar …/?id=AKfycb… = vlastní nasazení studenta (platí do přechodu). ID = kód studenta (k nebo id).
+  var SPOLECNY = 'https://script.google.com/macros/s/AKfycbyWLtwsGA5tBS4xNhglMNbO0rMf0Wo9p83L7t1uFYfidzctOgWCa7ny3va3twP2GbBa/exec';
+  var PARAM = new URLSearchParams(location.search);
+  var K = PARAM.get('k') || '';
+  var ID = K || PARAM.get('id') || '';
+  var API = K ? SPOLECNY : 'https://script.google.com/macros/s/' + encodeURIComponent(ID) + '/exec';
+  var ODKAZ = K ? 'k=' + encodeURIComponent(K) : 'id=' + encodeURIComponent(ID);   // pro odkazy na vety.html
   KLIC = 'planOpakovani.tyden.' + ID;
   var KLIC_STAV = 'planOpakovani.stav.' + ID;
   var NAHLED = /[?&]nahled=1(&|$)/.test(location.search);   // náhled lektorky: stránka jako v den další hodiny
@@ -667,6 +695,7 @@
 
   function api(param) {
     var q = Object.keys(param).map(function (k) { return k + '=' + encodeURIComponent(param[k]); }).join('&');
+    if (K) q += '&k=' + encodeURIComponent(K);
     return fetch(API + '?' + q, { method: 'GET', credentials: 'omit', cache: 'no-store' })
       .then(function (odp) { if (!odp.ok) throw new Error('HTTP ' + odp.status); return odp.json(); })
       .then(function (data) { if (data && data.chyba) throw new Error(data.chyba); return data; });
@@ -675,7 +704,7 @@
   function start() {
     if (!ID) {
       document.getElementById('seznam').innerHTML = '';
-      ukaz('V odkazu chybí kód studenta (…/?id=…). Požádej lektorku o celý odkaz.');
+      ukaz('V odkazu chybí kód studenta (…/?k=…). Požádej lektorku o celý odkaz.');
       return;
     }
     // 1) hned ukázat stav z minula (uložený v telefonu), 2) na pozadí načíst aktuální z tabulky
@@ -698,6 +727,7 @@
         var byloZobrazeno = !!stav;
         stav = data;
         ulozCache();
+        try { localStorage.setItem('planOpakovani.pocetCv.' + ID, String(data.pocetCv || 2)); } catch (e) {}   // pro dechovou kotvu
         if (window.dechZTabulky) window.dechZTabulky(data.dech);   // nastavení dechové kotvy z tabulky
         if (!stav.radky.length) {
           document.getElementById('seznam').innerHTML = '<div class="nacitani">V plánu nejsou žádné aktivity.</div>';
@@ -973,8 +1003,11 @@ var DECH_PRO_STUDENTA = false;                           // false = kotva jen v 
     delkaUI();
   };
 
-  // ukázat poprvé dopoledne a poprvé odpoledne
-  var ted = new Date(), slot = ted.getFullYear() + '-' + (ted.getMonth() + 1) + '-' + ted.getDate() + (ted.getHours() < 12 ? '-dop' : '-odp');
+  // ukázat poprvé dopoledne a poprvé odpoledne; Počet cv./den = 1 (U48): jen jednou za den
+  var jedenZaDen = false; try { jedenZaDen = localStorage.getItem('planOpakovani.pocetCv.' + ID) === '1'; } catch (e) {}
+  if (jedenZaDen) { var pz = document.querySelector('#dPanel label small'); if (pz) pz.textContent = '(poprvé za den)'; }
+  var ted = new Date(), slot = ted.getFullYear() + '-' + (ted.getMonth() + 1) + '-' + ted.getDate() +
+    (jedenZaDen ? '' : (ted.getHours() < 12 ? '-dop' : '-odp'));
   var posledni = null; try { posledni = localStorage.getItem(KLIC_SLOT); } catch (e) {}
   if (NAHLED || (nast.zapnuto && posledni !== slot)) {  // náhled: při každém otevření
     try { localStorage.setItem(KLIC_SLOT, slot); } catch (e) {}
