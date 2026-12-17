@@ -73,6 +73,7 @@
   .konec .velke { font-size: 40px; font-weight: 700; color: var(--hotovo); }
   .tip { font-size: 13px; color: var(--slaby); text-align: center; margin-top: 14px; }
   .chyba { padding: 12px 14px; border-radius: 12px; background: #fdecec; color: #8a2525; font-size: 14px; }
+  .rozbor-radek { padding-left: 10px; }
 </style>
 </head>
 <body>
@@ -143,13 +144,40 @@
     return cil;
   }
 
+  // ---------- rozbor znaků (17. 12. 2026, Mikaila): každý znak na vlastním řádku, záhlaví „游 yóu – plavat:“ tučně ----------
+  // Záhlaví = znak(y) + pinyin + „–“ + význam až po dvojtečku. Rozbor bez záhlaví (jednoznakové slovo) zůstane na jednom řádku.
+  function rozborBloky(text) {
+    var r = el('div'); r.appendChild(el('b', '', 'Rozbor: '));
+    var re = /[\u3400-\u9fff]+\s+\S+\s+[–-]\s+[^:：]*[:：]/g, m, casti = [];
+    while ((m = re.exec(text))) casti.push({ i: m.index, h: m[0] });
+    if (!casti.length) { r.appendChild(document.createTextNode(text)); return r; }
+    var pred = text.slice(0, casti[0].i).trim();
+    if (pred) r.appendChild(document.createTextNode(pred));
+    casti.forEach(function (c, k) {
+      var konec = k + 1 < casti.length ? casti[k + 1].i : text.length;
+      var radek = el('div', 'rozbor-radek');
+      radek.appendChild(el('b', '', c.h));
+      radek.appendChild(document.createTextNode(' ' + text.slice(c.i + c.h.length, konec).trim()));
+      r.appendChild(radek);
+    });
+    return r;
+  }
+
   // ---------- audio: hlas zařízení (Web Speech) ----------
+  // 17. 12. 2026 (Mikaila): přednost MUŽSKÉMU čínskému hlasu, pokud ho zařízení má (Windows Kangkang, Edge Yunxi/Yunjian/Yunyang,
+  // iPhone Li-mu, …); jinak první čínský hlas. Spolehlivě mužský hlas až s namluvenými MP3 (fáze audio, U48).
+  var MUZSKY = /yunxi|yunjian|yunyang|yunfeng|yunhao|yunze|yunye|kangkang|li-?mu|male|男/i;
+  function cinskyHlas() {
+    var zh = (window.speechSynthesis ? speechSynthesis.getVoices() : []).filter(function (v) { return /^zh(-|_)CN/i.test(v.lang); });
+    return zh.filter(function (v) { return MUZSKY.test(v.name) && !/female|女/i.test(v.name); })[0] || zh[0] || null;
+  }
+  if (window.speechSynthesis) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = function () {}; }   // načíst seznam hlasů předem
   function mluv(text) {
     try {
       if (!window.speechSynthesis) return;
       speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(text); u.lang = 'zh-CN'; u.rate = 0.85;
-      var hlas = speechSynthesis.getVoices().filter(function (v) { return /^zh(-|_)CN/i.test(v.lang); })[0];
+      var hlas = cinskyHlas();
       if (hlas) u.voice = hlas;
       speechSynthesis.speak(u);
     } catch (e) {}
@@ -237,7 +265,7 @@
     var pp = pinyinBarevne(veta.pinyin || info.p || '', el('div')); pp.style.textAlign = 'center'; pp.style.fontSize = '22px';
     vic.appendChild(pp);
     if (info.c) vic.appendChild(el('div', '', info.c)).style.textAlign = 'center';
-    if (info.rozklad) { var r = el('div'); r.appendChild(el('b', '', 'Rozbor: ')); r.appendChild(document.createTextNode(info.rozklad)); vic.appendChild(r); }
+    if (info.rozklad) vic.appendChild(rozborBloky(info.rozklad));
     if (info.pomucka) { var p = el('div'); p.appendChild(el('b', '', 'Pomůcka: ')); p.appendChild(document.createTextNode(info.pomucka)); vic.appendChild(p); }
     var dl = el('div', 'dilky'); for (var i = 0; i < 3; i++) dl.appendChild(el('span', i < stav ? 'ano' : ''));
     vic.appendChild(dl);
