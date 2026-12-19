@@ -38,6 +38,8 @@
   .napoveda { text-align: center; color: var(--slaby); font-size: 14px; min-height: 20px; }
   .napoveda button { border: 0; background: none; color: var(--akcent); font: inherit; font-size: 14px; cursor: pointer;
                      text-decoration: underline; }
+  .napoveda .vp-nap { font-size: 17px; line-height: 1.5; }
+  .napoveda .vp-nap .cil-slovo { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
   .volby { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
   .volby button { padding: 14px 4px; border-radius: 14px; border: 2px solid var(--cara); background: #fff;
                   font: 26px "KaiTi", "STKaiti", serif; color: var(--text); cursor: pointer; }
@@ -202,6 +204,17 @@
 
   function slovoInfo(z) { return (data.slova || []).filter(function (s) { return s.z === z; })[0] || {}; }
 
+  function pinyinNapovedy(veta) {
+    var vp = veta.vetaPinyin || '', p = (veta.pinyin || '').trim(), obal = el('div', 'vp-nap');
+    if (!vp) { obal.textContent = '—'; return obal; }
+    var i = p ? vp.toLowerCase().indexOf(p.toLowerCase()) : -1;
+    if (i < 0) return pinyinBarevne(vp, obal);
+    obal.appendChild(pinyinBarevne(vp.slice(0, i), el('span')));
+    obal.appendChild(pinyinBarevne(vp.slice(i, i + p.length), el('span', 'cil-slovo')));
+    obal.appendChild(pinyinBarevne(vp.slice(i + p.length), el('span')));
+    return obal;
+  }
+
   // ---------- jedna otázka ----------
   function ukaz() {
     document.getElementById('lista').style.width = (fronta.length ? Math.round(100 * pozice / fronta.length) : 0) + '%';
@@ -216,8 +229,9 @@
     else { v.appendChild(document.createTextNode(veta.veta.slice(0, i))); v.appendChild(mezera);
            v.appendChild(document.createTextNode(veta.veta.slice(i + spravna.length))); }
     karta.appendChild(v);
-    var nap = el('div', 'napoveda'), b = el('button', '', 'Nápověda: překlad věty');
-    b.onclick = function () { nap.textContent = veta.preklad || '—'; };
+    // 19. 12. 2026 (Mikaila): nápověda = pinyin celé věty včetně doplňovaného slova (tučně, podtržené); překlad až v okně po odpovědi
+    var nap = el('div', 'napoveda'), b = el('button', '', 'Nápověda: pinyin');
+    b.onclick = function () { nap.innerHTML = ''; nap.appendChild(pinyinNapovedy(veta)); };
     nap.appendChild(b); karta.appendChild(nap);
     var mriz = el('div', 'volby'); karta.appendChild(mriz);
     var okno = el('div', 'okno'); karta.appendChild(okno);
