@@ -8,6 +8,9 @@
   Data jen přes GET (jako index.html): Kód.gs ?akce=vety_sezeni, vety_odpoved, vety_nahlasit.
   Režimy: Opakování (intervaly, strop L16) a Hodina (kontexty jedné lekce; zapisují se jen správné odpovědi).
   Audio zatím hlas telefonu / prohlížeče (Web Speech, zh-CN). Verze K3 – 15. 12. 2026.
+  U55 (21. 12. 2026): věta může mít jedno slovo, které student zatím nemá – ukáže se oranžově s přerušovaným podtržením,
+  klik = nápověda podle nastavení lektorky (data.napoveda: oboji / pinyin / nic). Režim kontroly vět lektorkou:
+  vety.html?k=<klíč Kontrola-…>&rezim=kontrola (každá věta jednou, V pořádku / Nahlásit, pamatuje si místo).
 -->
 <html lang="cs">
 <head>
@@ -76,6 +79,23 @@
   .tip { font-size: 13px; color: var(--slaby); text-align: center; margin-top: 14px; }
   .chyba { padding: 12px 14px; border-radius: 12px; background: #fdecec; color: #8a2525; font-size: 14px; }
   .rozbor-radek { padding-left: 10px; }
+  .nove-slovo { color: #c25b00; border-bottom: 2px dashed #e08a2e; cursor: pointer; }
+  .nove-bublina { margin: 4px auto 0; padding: 8px 12px; background: #fff3e3; border: 1px solid #f0c48a; border-radius: 12px;
+                  font-size: 15px; text-align: center; display: none; }
+  .nove-bublina .nz { font: 24px "KaiTi", "STKaiti", serif; }
+  .nove-pozn { text-align: center; font-size: 12px; color: #c25b00; margin-bottom: 4px; }
+  /* kontrola lektorkou */
+  .meta { font-size: 12px; color: var(--slaby); text-align: center; margin-bottom: 4px; }
+  .spravne-slovo { color: var(--hotovo); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+  .chipy { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 6px 0; }
+  .chipy .chip { padding: 5px 10px; border-radius: 10px; border: 1px solid var(--cara); background: #f7f8fb;
+                 font: 20px "KaiTi", "STKaiti", serif; }
+  .chipy .chip.vyber { border-color: #e0b46a; background: #fff6e8; cursor: pointer; }
+  .chipy .chip.vybrany { border-color: var(--spatne); background: #fbeaea; }
+  .k-pozice { text-align: center; font-size: 13px; color: var(--slaby); margin-bottom: 8px; }
+  .nahlasit textarea { width: 100%; margin-top: 8px; border-radius: 10px; border: 1px solid #e0b46a; padding: 8px; font: inherit; font-size: 14px; }
+  .nahlasit .typy button.vybrany-typ { background: #fbeaea; border-color: var(--spatne); }
+  .stav-znacka { display: inline-block; padding: 1px 8px; border-radius: 8px; background: var(--svetla); font-size: 12px; }
 </style>
 </head>
 <body>
@@ -204,6 +224,27 @@
 
   function slovoInfo(z) { return (data.slova || []).filter(function (s) { return s.z === z; })[0] || {}; }
 
+  // U55: slovo, které student zatím nemá – oranžové, klik ukáže nápovědu (pinyin a překlad / jen pinyin / nic podle lektorky)
+  function textSNovym(kam, text, nove, bublina) {
+    var i = nove && nove.z ? text.indexOf(nove.z) : -1;
+    if (i < 0) { kam.appendChild(document.createTextNode(text)); return; }
+    kam.appendChild(document.createTextNode(text.slice(0, i)));
+    var sp = el('span', 'nove-slovo', nove.z);
+    sp.title = 'Slovo, které zatím neznáš';
+    sp.onclick = function () {
+      if (!bublina || (data && data.napoveda === 'nic')) return;
+      var zobrazit = bublina.style.display !== 'block';
+      bublina.style.display = zobrazit ? 'block' : 'none';
+      if (!zobrazit) return;
+      bublina.innerHTML = '';
+      bublina.appendChild(el('span', 'nz', nove.z)); bublina.appendChild(document.createTextNode('  '));
+      if (nove.p) bublina.appendChild(pinyinBarevne(nove.p, el('b')));
+      if (nove.c && !(data && data.napoveda === 'pinyin')) bublina.appendChild(document.createTextNode(' – ' + nove.c));
+    };
+    kam.appendChild(sp);
+    kam.appendChild(document.createTextNode(text.slice(i + nove.z.length)));
+  }
+
   function pinyinNapovedy(veta) {
     var vp = veta.vetaPinyin || '', p = (veta.pinyin || '').trim(), obal = el('div', 'vp-nap');
     if (!vp) { obal.textContent = '—'; return obal; }
@@ -225,10 +266,15 @@
     var karta = el('div', 'karta'); obsah.appendChild(karta);
     var v = el('div', 'veta'), i = veta.veta.indexOf(spravna);
     var mezera = el('span', 'mezera', ' ');
-    if (i < 0) { v.textContent = veta.veta + ' '; v.appendChild(mezera); }
-    else { v.appendChild(document.createTextNode(veta.veta.slice(0, i))); v.appendChild(mezera);
-           v.appendChild(document.createTextNode(veta.veta.slice(i + spravna.length))); }
+    var bublina = el('div', 'nove-bublina');
+    if (i < 0) { textSNovym(v, veta.veta + ' ', veta.nove, bublina); v.appendChild(mezera); }
+    else { textSNovym(v, veta.veta.slice(0, i), veta.nove, bublina); v.appendChild(mezera);
+           textSNovym(v, veta.veta.slice(i + spravna.length), veta.nove, bublina); }
     karta.appendChild(v);
+    if (veta.nove) {
+      karta.appendChild(bublina);
+      karta.appendChild(el('div', 'nove-pozn', 'Oranžové slovo zatím neznáš' + (data.napoveda === 'nic' ? '.' : ' – klikni na něj.')));
+    }
     // 19. 12. 2026 (Mikaila): nápověda = pinyin celé věty včetně doplňovaného slova (tučně, podtržené); překlad až v okně po odpovědi
     var nap = el('div', 'napoveda'), b = el('button', '', 'Nápověda: pinyin');
     b.onclick = function () { nap.innerHTML = ''; nap.appendChild(pinyinNapovedy(veta)); };
@@ -357,7 +403,99 @@
   document.getElementById('rHodina').onclick = function () { nastavRezim('hodina'); };
   document.getElementById('lekce').onchange = function () { nacti(this.value); };
 
+  // ---------- kontrola vět lektorkou (U55 bod 8): ?rezim=kontrola ----------
+  function kontrola() {
+    document.querySelector('.rezimy').style.display = 'none';
+    document.querySelector('.tip').style.display = 'none';
+    document.querySelector('.lista').style.display = '';
+    document.querySelector('h1').textContent = 'Kontrola vět';
+    obsah.innerHTML = ''; obsah.appendChild(el('p', 'podtitul', 'Načítám věty …'));
+    var vs = [], hotovo = {}, i = 0;
+    function pocetHotovo() { return vs.filter(function (v) { return hotovo[v.id]; }).length; }
+    function dalsi() {                                              // první věta, kterou lektorka ještě neprošla
+      for (var j = 0; j < vs.length; j++) if (!hotovo[vs[j].id]) return j;
+      return vs.length;
+    }
+    function ukazK() {
+      document.getElementById('lista').style.width = (vs.length ? Math.round(100 * pocetHotovo() / vs.length) : 0) + '%';
+      document.getElementById('podtitul').textContent = 'Zkontrolováno ' + pocetHotovo() + ' z ' + vs.length;
+      obsah.innerHTML = '';
+      if (i >= vs.length) {
+        var k = el('div', 'karta konec'); obsah.appendChild(k);
+        k.appendChild(el('div', 'velke', 'Hotovo'));
+        k.appendChild(el('div', '', vs.length ? 'Všech ' + vs.length + ' vět je zkontrolováno.' : 'Žádné věty ke kontrole.'));
+        if (vs.length) { var tl0 = el('div', 'tlacitka'); k.appendChild(tl0);
+          var bz = el('button', '', '◀ Zpět na poslední'); bz.onclick = function () { i = vs.length - 1; ukazK(); }; tl0.appendChild(bz); }
+        return;
+      }
+      var v = vs[i], spravna = v.doplnit || v.slovo;
+      var karta = el('div', 'karta'); obsah.appendChild(karta);
+      karta.appendChild(el('div', 'k-pozice', 'Věta ' + (i + 1) + ' z ' + vs.length));
+      var meta = el('div', 'meta', v.id + ' · ' + v.slovo + ' K' + v.k + (v.hodina ? ' · hodina ' + v.hodina : ' · slovo studenta') + ' ');
+      if (v.stav && v.stav !== 'ano') meta.appendChild(el('span', 'stav-znacka', v.stav === 'opravit' ? 'k opravě' : 'neschváleno'));
+      if (hotovo[v.id]) meta.appendChild(el('span', 'stav-znacka', hotovo[v.id] === 'ok' ? 'už v pořádku' : 'už nahlášeno'));
+      karta.appendChild(meta);
+      var vt = el('div', 'veta'), p = v.veta.indexOf(spravna);
+      if (p < 0) vt.textContent = v.veta;
+      else { vt.appendChild(document.createTextNode(v.veta.slice(0, p))); vt.appendChild(el('span', 'spravne-slovo', spravna));
+             vt.appendChild(document.createTextNode(v.veta.slice(p + spravna.length))); }
+      karta.appendChild(vt);
+      var cv = el('div', 'celaveta'); cv.style.textAlign = 'center';
+      cv.appendChild(pinyinBarevne(v.vetaPinyin || '—', el('div', 'vp')));
+      cv.appendChild(el('div', 'vc', v.preklad || '— chybí překlad —'));
+      karta.appendChild(cv);
+      if (v.styl || v.hovorove) karta.appendChild(el('div', 'meta', (v.styl || 'styl') + (v.hovorove ? ' · hovorově: ' + v.hovorove : '')));
+      karta.appendChild(el('div', 'meta', 'Správné slovo: ' + spravna + (v.pinyin ? ' (' + v.pinyin + ')' : '') + ' · Volby (' + v.volby.length + '):'));
+      var chipy = el('div', 'chipy'); karta.appendChild(chipy);
+      v.volby.forEach(function (w) { chipy.appendChild(el('span', 'chip', w)); });
+      var tl = el('div', 'tlacitka'); karta.appendChild(tl);
+      var bZ = el('button', '', '◀ Zpět'); bZ.disabled = i === 0; bZ.onclick = function () { i--; ukazK(); }; tl.appendChild(bZ);
+      var bN = el('button', '', 'Nahlásit'); tl.appendChild(bN);
+      var bO = el('button', 'hlavni', 'V pořádku ▶'); tl.appendChild(bO);
+      bO.onclick = function () {
+        zapis({ akce: 'vety_kontrola_ok', id: v.id });
+        hotovo[v.id] = 'ok'; i = (i + 1 < vs.length && hotovo[vs[i + 1].id]) ? dalsi() : i + 1; ukazK();
+      };
+      var nh = el('div', 'nahlasit'); karta.appendChild(nh);
+      bN.onclick = function () {
+        nh.style.display = 'block'; nh.innerHTML = '';
+        var typ = '', slovo = '';
+        nh.appendChild(el('div', '', 'Co je špatně?'));
+        var typy = el('div', 'moznosti typy'); nh.appendChild(typy);
+        var volbaChips = el('div', 'chipy'); nh.appendChild(volbaChips);
+        var pozn = document.createElement('textarea'); pozn.rows = 2; pozn.placeholder = 'Krátká poznámka (nepovinné)'; nh.appendChild(pozn);
+        var odeslat = el('button', 'hlavni', 'Odeslat a pokračovat'); odeslat.style.cssText = 'margin-top:8px;width:100%;padding:10px;border-radius:12px;border:2px solid var(--akcent);background:var(--akcent);color:#fff;font-weight:700;font:inherit;cursor:pointer';
+        odeslat.disabled = true; nh.appendChild(odeslat);
+        var info = el('div', 'meta'); nh.appendChild(info);
+        function vyberTypu(t, tl_) {
+          typ = t; slovo = '';
+          Array.prototype.forEach.call(typy.children, function (b) { b.className = b === tl_ ? 'vybrany-typ' : ''; });
+          volbaChips.innerHTML = '';
+          if (t === 'volba') {
+            info.textContent = 'Klepni na volbu, která do mezery také pasuje.';
+            v.volby.forEach(function (w) { var c = el('span', 'chip vyber', w);
+              c.onclick = function () { slovo = w; Array.prototype.forEach.call(volbaChips.children, function (x) { x.className = 'chip vyber' + (x === c ? ' vybrany' : ''); }); odeslat.disabled = false; };
+              volbaChips.appendChild(c); });
+            odeslat.disabled = true;
+          } else { info.textContent = ''; odeslat.disabled = false; }
+        }
+        [['volba', 'Volba také pasuje'], ['nepřirozená', 'Věta nepřirozená'], ['chyba', 'Chyba v pinyinu / překladu']].forEach(function (t) {
+          var b = el('button', '', t[1]); b.onclick = function () { vyberTypu(t[0], b); }; typy.appendChild(b);
+        });
+        odeslat.onclick = function () {
+          if (!typ || (typ === 'volba' && !slovo)) return;
+          zapis({ akce: 'vety_nahlasit', id: v.id, slovo: slovo, veta: v.veta.replace(spravna, '_'), typ: typ, pozn: pozn.value, kontrola: '1' });
+          hotovo[v.id] = 'nahlášeno'; i = dalsi(); ukazK();
+        };
+      };
+    }
+    odeslatFrontu().then(function () { return volej({ akce: 'vety_kontrola' }); }).then(function (r) {
+      vs = r.vety || []; hotovo = r.hotovo || {}; i = dalsi(); ukazK();
+    }).catch(function (e) { chyba('Věty se nepodařilo načíst (' + (e && e.message || e) + ').'); });
+  }
+
   if (!ID) chyba('Chybí odkaz studenta – otevři cvičení z Plánu opakování.');
+  else if (PARAM.get('rezim') === 'kontrola') kontrola();
   else nacti();
 })();
 </script>
