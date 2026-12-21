@@ -83,6 +83,8 @@
   .nove-bublina { margin: 4px auto 0; padding: 8px 12px; background: #fff3e3; border: 1px solid #f0c48a; border-radius: 12px;
                   font-size: 15px; text-align: center; display: none; }
   .nove-bublina .nz { font: 24px "KaiTi", "STKaiti", serif; }
+  .nove-bublina .repro { margin-left: 8px; border: 1px solid #f0c48a; background: #fff; border-radius: 50%; width: 30px; height: 30px;
+                         cursor: pointer; font-size: 15px; line-height: 1; vertical-align: middle; padding: 0; }
   .nove-pozn { text-align: center; font-size: 12px; color: #c25b00; margin-bottom: 4px; }
   /* kontrola lektorkou */
   .meta { font-size: 12px; color: var(--slaby); text-align: center; margin-bottom: 4px; }
@@ -240,6 +242,10 @@
       bublina.appendChild(el('span', 'nz', nove.z)); bublina.appendChild(document.createTextNode('  '));
       if (nove.p) bublina.appendChild(pinyinBarevne(nove.p, el('b')));
       if (nove.c && !(data && data.napoveda === 'pinyin')) bublina.appendChild(document.createTextNode(' – ' + nove.c));
+      var rep = el('button', 'repro', '🔊'); rep.title = 'Přehrát slovo';            // U55: audio nového slova
+      rep.onclick = function (ev) { ev.stopPropagation(); mluv(nove.z); };
+      bublina.appendChild(rep);
+      mluv(nove.z);                                                                    // po kliknutí se slovo hned přehraje
     };
     kam.appendChild(sp);
     kam.appendChild(document.createTextNode(text.slice(i + nove.z.length)));
