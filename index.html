@@ -212,17 +212,22 @@
     z.textContent = text; z.style.display = text ? 'block' : 'none';
   }
 
-  function ukoly() { return stav.radky.filter(function (r) { return !r.volno; }); }
+  // U55: úkol přidaný uprostřed cyklu má r.od = číslo týdne (od 0), od kterého platí; dřív se neukazuje ani nepočítá
+  function plati(r, t) { return !(r.od > 0) || t === null || t === undefined || t >= r.od; }
+  function ukoly(t) {
+    if (t === undefined) t = tyden;
+    return stav.radky.filter(function (r) { return !r.volno && plati(r, t); });
+  }
 
   function hotovoVTydnu(t) {
-    return ukoly().filter(function (r) { return r.hotovo[t]; }).length;
+    return ukoly(t).filter(function (r) { return r.hotovo[t]; }).length;
   }
 
   function vychoziTyden() {
     if (stav.tyden !== null && stav.tyden !== undefined) return stav.tyden;   // podle data z tabulky
     var ulozeny = nactiTyden();
     if (ulozeny !== null && ulozeny >= 0 && ulozeny < stav.tydny) return ulozeny;
-    for (var t = 0; t < stav.tydny; t++) if (hotovoVTydnu(t) < ukoly().length) return t;
+    for (var t = 0; t < stav.tydny; t++) if (hotovoVTydnu(t) < ukoly(t).length) return t;
     return stav.tydny - 1;
   }
 
@@ -321,6 +326,7 @@
   function dny() {                                     // skupiny řádků podle dne, v pořadí z tabulky
     var vys = [], mapa = {};
     stav.radky.forEach(function (r) {
+      if (!plati(r, tyden)) return;                   // úkol, který v tomto týdnu ještě neplatí
       if (!mapa[r.den]) { mapa[r.den] = { den: r.den, radky: [] }; vys.push(mapa[r.den]); }
       mapa[r.den].radky.push(r);
     });
@@ -339,7 +345,7 @@
     var serie = 0, t = stav.tyden, idx = cisla.indexOf(stav.den), prvni = true;
     if (idx < 0) idx = cisla.length - 1;
     while (t >= 0) {
-      var uk = podleCisla[cisla[idx]].radky.filter(function (r) { return !r.volno; });
+      var uk = podleCisla[cisla[idx]].radky.filter(function (r) { return !r.volno && plati(r, t); });
       if (uk.length) {
         var hotovy = uk.every(function (r) { return r.hotovo[t]; });
         if (hotovy) serie++;
@@ -405,7 +411,10 @@
     tl.innerHTML = '';
     for (var t = 0; t < stav.tydny; t++) {
       var b = el('button', t === tyden ? 'vybrany' : '');
-      b.innerHTML = (t + 1) + '. týden<small>' + (t === stav.tyden ? 'teď · ' : '') + hotovoVTydnu(t) + '/' + celkem + '</small>';
+      // U55: pod týdnem data (17. 12.–24. 12. / od 17. 12.); starší skript bez dat = počet hotových jako dřív
+      var zac = (stav.zacatky || [])[t] || '', kon = (stav.konce || [])[t] || '';
+      var dataTydne = stav.zacatky ? (zac ? (kon ? zac + '–' + kon : 'od ' + zac) : '–') : hotovoVTydnu(t) + '/' + ukoly(t).length;
+      b.innerHTML = (t + 1) + '. týden<small>' + (t === stav.tyden ? 'teď · ' : '') + dataTydne + '</small>';
       b.onclick = (function (tt) { return function () { tyden = tt; vybralSam = true; ulozTyden(tt); vykresli(); }; })(t);
       tl.appendChild(b);
     }
@@ -423,6 +432,10 @@
       '</span><span>Hotovo <b>' + h + ' z ' + celkem + '</b>' +
       (h === celkem && celkem ? ' 🏆' : '') + '</span>';
     cesta.appendChild(hl);
+    if (tyden === stav.tyden && stav.den !== null && stav.den !== undefined && stav.den >= (stav.interval || 7)) {
+      // U55: pauza mezi hodinami (další týden ještě nezačal) – dny navíc bez nových úkolů
+      cesta.appendChild(el('div', 'cesta-hlava', 'Zopakuj si některé cvičení z předchozích dnů.'));
+    }
     if (od.bezHodiny) {                                  // U47: týden bez hodiny
       cesta.appendChild(el('div', 'cesta-hlava', 'Tento týden bez hodiny – zopakuj si ' + od.bezHodiny.replace(/^Lekce/, 'lekci') + '.'));
     }
