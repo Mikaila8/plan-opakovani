@@ -416,10 +416,10 @@
     document.querySelector('.lista').style.display = '';
     document.querySelector('h1').textContent = 'Kontrola vět';
     obsah.innerHTML = ''; obsah.appendChild(el('p', 'podtitul', 'Načítám věty …'));
-    var vs = [], hotovo = {}, i = 0;
+    var vs = [], hotovo = {}, i = 0, preskocene = {};               // přeskočené jen v tomto otevření – příště přijdou znovu
     function pocetHotovo() { return vs.filter(function (v) { return hotovo[v.id]; }).length; }
-    function dalsi() {                                              // první věta, kterou lektorka ještě neprošla
-      for (var j = 0; j < vs.length; j++) if (!hotovo[vs[j].id]) return j;
+    function dalsi() {                                              // první věta, kterou lektorka ještě neprošla ani nepřeskočila
+      for (var j = 0; j < vs.length; j++) if (!hotovo[vs[j].id] && !preskocene[vs[j].id]) return j;
       return vs.length;
     }
     function ukazK() {
@@ -429,9 +429,12 @@
       if (i >= vs.length) {
         var k = el('div', 'karta konec'); obsah.appendChild(k);
         k.appendChild(el('div', 'velke', 'Hotovo'));
-        k.appendChild(el('div', '', vs.length ? 'Všech ' + vs.length + ' vět je zkontrolováno.' : 'Žádné věty ke kontrole.'));
+        var pp = vs.filter(function (v) { return !hotovo[v.id]; }).length;
+        k.appendChild(el('div', '', !vs.length ? 'Žádné věty ke kontrole.' : (pp ? 'Přeskočeno ' + pp + (pp === 1 ? ' věta' : pp < 5 ? ' věty' : ' vět') +
+          ' – při příštím otevření přijdou na řadu jako první.' : 'Všech ' + vs.length + ' vět je zkontrolováno.')));
         if (vs.length) { var tl0 = el('div', 'tlacitka'); k.appendChild(tl0);
-          var bz = el('button', '', '◀ Zpět na poslední'); bz.onclick = function () { i = vs.length - 1; ukazK(); }; tl0.appendChild(bz); }
+          var bz = el('button', '', '◀ Zpět na poslední'); bz.onclick = function () { i = vs.length - 1; ukazK(); }; tl0.appendChild(bz);
+          if (pp) { var bp = el('button', 'hlavni', 'Projít přeskočené'); bp.onclick = function () { preskocene = {}; i = dalsi(); ukazK(); }; tl0.appendChild(bp); } }
         return;
       }
       var v = vs[i], spravna = v.doplnit || v.slovo;
@@ -457,10 +460,13 @@
       var tl = el('div', 'tlacitka'); karta.appendChild(tl);
       var bZ = el('button', '', '◀ Zpět'); bZ.disabled = i === 0; bZ.onclick = function () { i--; ukazK(); }; tl.appendChild(bZ);
       var bN = el('button', '', 'Nahlásit'); tl.appendChild(bN);
+      var bP = el('button', '', 'Přeskočit'); tl.appendChild(bP);           // promyslet později: nic se nezapíše
+      bP.onclick = function () { preskocene[v.id] = 1; i = (i + 1 < vs.length && !hotovo[vs[i + 1].id] && !preskocene[vs[i + 1].id]) ? i + 1 : dalsi(); ukazK(); };
       var bO = el('button', 'hlavni', 'V pořádku ▶'); tl.appendChild(bO);
       bO.onclick = function () {
         zapis({ akce: 'vety_kontrola_ok', id: v.id });
-        hotovo[v.id] = 'ok'; i = (i + 1 < vs.length && hotovo[vs[i + 1].id]) ? dalsi() : i + 1; ukazK();
+        hotovo[v.id] = 'ok'; delete preskocene[v.id];
+        i = (i + 1 < vs.length && !hotovo[vs[i + 1].id] && !preskocene[vs[i + 1].id]) ? i + 1 : dalsi(); ukazK();
       };
       var nh = el('div', 'nahlasit'); karta.appendChild(nh);
       bN.onclick = function () {
@@ -491,7 +497,7 @@
         odeslat.onclick = function () {
           if (!typ || (typ === 'volba' && !slovo)) return;
           zapis({ akce: 'vety_nahlasit', id: v.id, slovo: slovo, veta: v.veta.replace(spravna, '_'), typ: typ, pozn: pozn.value, kontrola: '1' });
-          hotovo[v.id] = 'nahlášeno'; i = dalsi(); ukazK();
+          hotovo[v.id] = 'nahlášeno'; delete preskocene[v.id]; i = dalsi(); ukazK();
         };
       };
     }
