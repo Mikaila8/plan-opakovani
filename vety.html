@@ -95,6 +95,7 @@
   .chipy .chip.vyber { border-color: #e0b46a; background: #fff6e8; cursor: pointer; }
   .chipy .chip.vybrany { border-color: var(--spatne); background: #fbeaea; }
   .k-pozice { text-align: center; font-size: 13px; color: var(--slaby); margin-bottom: 8px; }
+  .k-pozn { width: 100%; margin-top: 4px; border-radius: 10px; border: 1px solid var(--cara); padding: 8px; font: inherit; font-size: 14px; box-sizing: border-box; }
   .nahlasit textarea { width: 100%; margin-top: 8px; border-radius: 10px; border: 1px solid #e0b46a; padding: 8px; font: inherit; font-size: 14px; }
   .nahlasit .typy button.vybrany-typ { background: #fbeaea; border-color: var(--spatne); }
   .stav-znacka { display: inline-block; padding: 1px 8px; border-radius: 8px; background: var(--svetla); font-size: 12px; }
@@ -454,64 +455,51 @@
       cv.appendChild(el('div', 'vc', v.preklad || '— chybí překlad —'));
       karta.appendChild(cv);
       if (v.styl || v.hovorove) karta.appendChild(el('div', 'meta', (v.styl || 'styl') + (v.hovorove ? ' · hovorově: ' + v.hovorove : '')));
-      karta.appendChild(el('div', 'meta', 'Správné slovo: ' + spravna + (v.pinyin ? ' (' + v.pinyin + ')' : '') + ' · Volby (' + v.volby.length + '):'));
+      // U55 (22. 12. 2026, Mikaila): jednodušší kontrola – klepnutím vybrat Volby, které pasují, pod nimi poznámka;
+      // Nahlásit = vybraná slova (každé zvlášť) do K_DOPLNIT; bez vybraného slova = věta k opravě (poznámka = co opravit).
+      karta.appendChild(el('div', 'meta', 'Správné slovo: ' + spravna + (v.pinyin ? ' (' + v.pinyin + ')' : '') +
+        ' · Volby (' + v.volby.length + ') – klepni na ty, které do mezery také pasují:'));
+      var vybrana = [];
       var chipy = el('div', 'chipy'); karta.appendChild(chipy);
-      v.volby.forEach(function (w) { chipy.appendChild(el('span', 'chip', w)); });
+      var pozn = document.createElement('textarea'); pozn.rows = 2; pozn.className = 'k-pozn';
+      pozn.placeholder = 'Poznámka (nepovinné) – např. co na větě opravit';
+      var info = el('div', 'meta');
+      function stavTlacitek() {
+        var neco = vybrana.length || pozn.value.trim();
+        info.textContent = vybrana.length ? 'Nahlásí se: ' + vybrana.join(', ') + ' (každé slovo zvlášť).'
+          : (pozn.value.trim() ? 'Bez vybraného slova se věta nahlásí k opravě.' : '');
+        bO.disabled = !!neco;                                         // s výběrem nebo poznámkou jen Nahlásit
+      }
+      v.volby.forEach(function (w) {
+        var c = el('span', 'chip vyber', w);
+        c.onclick = function () {
+          var j = vybrana.indexOf(w);
+          if (j < 0) vybrana.push(w); else vybrana.splice(j, 1);
+          c.className = 'chip vyber' + (j < 0 ? ' vybrany' : '');
+          stavTlacitek();
+        };
+        chipy.appendChild(c);
+      });
+      karta.appendChild(pozn); karta.appendChild(info);
+      pozn.oninput = stavTlacitek;
       var tl = el('div', 'tlacitka'); karta.appendChild(tl);
       var bZ = el('button', '', '◀ Zpět'); bZ.disabled = i === 0; bZ.onclick = function () { i--; ukazK(); }; tl.appendChild(bZ);
-      var bN = el('button', '', 'Nahlásit'); tl.appendChild(bN);
       var bP = el('button', '', 'Přeskočit'); tl.appendChild(bP);           // promyslet později: nic se nezapíše
       bP.onclick = function () { preskocene[v.id] = 1; i = (i + 1 < vs.length && !hotovo[vs[i + 1].id] && !preskocene[vs[i + 1].id]) ? i + 1 : dalsi(); ukazK(); };
+      var bN = el('button', '', 'Nahlásit'); tl.appendChild(bN);
       var bO = el('button', 'hlavni', 'V pořádku ▶'); tl.appendChild(bO);
       bO.onclick = function () {
         zapis({ akce: 'vety_kontrola_ok', id: v.id });
         hotovo[v.id] = 'ok'; delete preskocene[v.id];
         i = (i + 1 < vs.length && !hotovo[vs[i + 1].id] && !preskocene[vs[i + 1].id]) ? i + 1 : dalsi(); ukazK();
       };
-      var nh = el('div', 'nahlasit'); karta.appendChild(nh);
       bN.onclick = function () {
-        nh.style.display = 'block'; nh.innerHTML = '';
-        var typ = '', vybrana = [];                                 // U55: víc slov najednou; žádné = Volby celkově nevhodné
-        nh.appendChild(el('div', '', 'Co je špatně?'));
-        var typy = el('div', 'moznosti typy'); nh.appendChild(typy);
-        var volbaChips = el('div', 'chipy'); nh.appendChild(volbaChips);
-        var pozn = document.createElement('textarea'); pozn.rows = 2; pozn.placeholder = 'Krátká poznámka (nepovinné)'; nh.appendChild(pozn);
-        var odeslat = el('button', 'hlavni', 'Odeslat a pokračovat'); odeslat.style.cssText = 'margin-top:8px;width:100%;padding:10px;border-radius:12px;border:2px solid var(--akcent);background:var(--akcent);color:#fff;font-weight:700;font:inherit;cursor:pointer';
-        odeslat.disabled = true; nh.appendChild(odeslat);
-        var info = el('div', 'meta'); nh.appendChild(info);
-        function popisVolby() {
-          info.textContent = vybrana.length ? 'Vybráno: ' + vybrana.join(', ') + ' – každé slovo se nahlásí zvlášť.'
-            : 'Klepni na slova, která do mezery také pasují. Bez vybraného slova se věta označí k opravě (Volby celkově nevhodné).';
-        }
-        function vyberTypu(t, tl_) {
-          typ = t; vybrana = [];
-          Array.prototype.forEach.call(typy.children, function (b) { b.className = b === tl_ ? 'vybrany-typ' : ''; });
-          volbaChips.innerHTML = '';
-          if (t === 'volba') {
-            v.volby.forEach(function (w) { var c = el('span', 'chip vyber', w);
-              c.onclick = function () {
-                var j = vybrana.indexOf(w);
-                if (j < 0) vybrana.push(w); else vybrana.splice(j, 1);
-                c.className = 'chip vyber' + (j < 0 ? ' vybrany' : '');
-                popisVolby();
-              };
-              volbaChips.appendChild(c); });
-            popisVolby();
-          } else info.textContent = '';
-          odeslat.disabled = false;
-        }
-        [['volba', 'Volba také pasuje'], ['nepřirozená', 'Věta nepřirozená'], ['chyba', 'Chyba v pinyinu / překladu']].forEach(function (t) {
-          var b = el('button', '', t[1]); b.onclick = function () { vyberTypu(t[0], b); }; typy.appendChild(b);
+        var slova = vybrana.length ? vybrana : [''];
+        slova.forEach(function (w) {
+          zapis({ akce: 'vety_nahlasit', id: v.id, slovo: w, veta: v.veta.replace(spravna, '_'), typ: 'volba',
+                  pozn: pozn.value.trim() || (w ? '' : 'Věta k opravě'), kontrola: '1' });
         });
-        odeslat.onclick = function () {
-          if (!typ) return;
-          var slova = typ === 'volba' && vybrana.length ? vybrana : [''];
-          slova.forEach(function (w) {
-            zapis({ akce: 'vety_nahlasit', id: v.id, slovo: w, veta: v.veta.replace(spravna, '_'), typ: typ,
-                    pozn: pozn.value || (typ === 'volba' && !w ? 'Volby celkově nevhodné' : ''), kontrola: '1' });
-          });
-          hotovo[v.id] = 'nahlášeno'; delete preskocene[v.id]; i = dalsi(); ukazK();
-        };
+        hotovo[v.id] = 'nahlášeno'; delete preskocene[v.id]; i = dalsi(); ukazK();
       };
     }
     odeslatFrontu().then(function () { return volej({ akce: 'vety_kontrola' }); }).then(function (r) {
