@@ -11,6 +11,8 @@
   U55 (21. 12. 2026): věta může mít jedno slovo, které student zatím nemá – ukáže se oranžově s přerušovaným podtržením,
   klik = nápověda podle nastavení lektorky (data.napoveda: oboji / pinyin / nic). Režim kontroly vět lektorkou:
   vety.html?k=<klíč Kontrola-…>&rezim=kontrola (každá věta jednou, V pořádku / Nahlásit, pamatuje si místo).
+  25. 12. 2026: ustálené fráze (věta má Situaci) – místo věty s mezerou pokyn, ikony a bublina, na výběr celé fráze; dialog až po
+  odpovědi. Kontrola vět jde od poslední hodiny studentů (Nejnovější / Od začátku). Špatná odpověď pošle i to, co student vybral.
 -->
 <html lang="cs">
 <head>
@@ -87,6 +89,19 @@
   .nove-bublina .repro { margin-left: 8px; border: 1px solid #f0c48a; background: #fff; border-radius: 50%; width: 30px; height: 30px;
                          cursor: pointer; font-size: 15px; line-height: 1; vertical-align: middle; padding: 0; }
   .nove-pozn { text-align: center; font-size: 12px; color: #c25b00; margin-bottom: 4px; }
+  /* ustálená fráze: pokyn, ikony, bublina s ocáskem nahoru (co řekne druhý člověk), 25. 12. 2026 */
+  .pokyn { text-align: center; font-size: 21px; font-weight: 700; margin: 4px 0 10px; }
+  .ikony { text-align: center; font-size: 52px; line-height: 1.15; letter-spacing: 6px; }
+  .rekne { position: relative; width: fit-content; max-width: 90%; margin: 14px auto 4px; padding: 9px 18px; border-radius: 16px;
+           background: #fff4ee; border: 1.5px solid #efb9a2; color: #c8401a; font-size: 19px; font-weight: 700; text-align: center; }
+  .rekne::before { content: ''; position: absolute; top: -9px; left: 50%; margin-left: -8px; width: 14px; height: 14px; background: #fff4ee;
+                   border-left: 1.5px solid #efb9a2; border-top: 1.5px solid #efb9a2; transform: rotate(45deg); }
+  .rekne.vlevo::before { left: calc(50% - 34px); }
+  .mini .pokyn { font-size: 16px; margin: 2px 0; } .mini .ikony { font-size: 28px; }
+  .mini .rekne { font-size: 15px; padding: 5px 14px; margin-top: 10px; } .mini .rekne.vlevo::before { left: calc(50% - 22px); }
+  .mini { padding: 6px 0 10px; border-bottom: 1px solid var(--cara); margin-bottom: 8px; }
+  .dialog { font: 25px/1.45 "KaiTi", "STKaiti", serif; margin: 6px 0; }
+  .dialog .doplneno { color: var(--hotovo); }
   /* kontrola lektorkou */
   .meta { font-size: 12px; color: var(--slaby); text-align: center; margin-bottom: 4px; }
   .spravne-slovo { color: var(--hotovo); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
@@ -214,6 +229,11 @@
   function volby(veta) {
     var spravna = veta.doplnit || veta.slovo;
     var zna = {}; (data.slova || []).forEach(function (s) { zna[s.z] = s; });
+    if (jeFraze(veta)) {                                              // fráze: jen skutečné reakce, nejdřív ty, které student má
+      var f = zamichej((veta.volby || []).filter(function (w) { return w !== spravna; }));
+      f.sort(function (a, b) { return (zna[a] ? 0 : 1) - (zna[b] ? 0 : 1); });
+      return zamichej([spravna].concat(f.slice(0, 3)));
+    }
     var vyber = zamichej((veta.volby || []).filter(function (w) { return zna[w] && w !== spravna && w !== veta.slovo; })).slice(0, 3);
     if (vyber.length < 3) {
       var slovo = zna[veta.slovo], prihradka = veta.prihradka || (slovo && slovo.prihradka) || '';
@@ -264,6 +284,28 @@
     return obal;
   }
 
+  // ---------- ustálená fráze (25. 12. 2026): pokyn + ikony + bublina místo věty s mezerou ----------
+  function jeFraze(veta) { return !!(veta.situace && veta.situace.length); }
+  function situaceEl(ob, mala) {
+    var o = el('div', mala ? 'mini' : '');
+    o.appendChild(el('div', 'pokyn', ob.pokyn));
+    var ik = el('div', 'ikony', ob.ikony); ik.setAttribute('aria-hidden', 'true'); o.appendChild(ik);
+    var zn = ob.ikony.match(/\p{Extended_Pictographic}(\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*/gu) || [];
+    if (ob.rekne) o.appendChild(el('div', 'rekne' + (zn.length > 1 ? ' vlevo' : ''), '„' + ob.rekne + '“'));   // ocásek míří na hlavu
+    return o;
+  }
+  function dialogEl(text, spravna) {                                  // „A — B“ = každá replika na vlastním řádku, fráze zeleně
+    var o = el('div', 'dialog');
+    text.split('—').forEach(function (r) {
+      r = r.trim(); if (!r) return;
+      var d = el('div'), i = r.indexOf(spravna); o.appendChild(d);
+      if (i < 0) { d.textContent = r; return; }
+      d.appendChild(document.createTextNode(r.slice(0, i))); d.appendChild(el('span', 'doplneno', spravna));
+      d.appendChild(document.createTextNode(r.slice(i + spravna.length)));
+    });
+    return o;
+  }
+
   // ---------- jedna otázka ----------
   function ukaz() {
     document.getElementById('lista').style.width = (fronta.length ? Math.round(100 * pozice / fronta.length) : 0) + '%';
@@ -272,6 +314,12 @@
     var spravna = veta.doplnit || veta.slovo;
     obsah.innerHTML = '';
     var karta = el('div', 'karta'); obsah.appendChild(karta);
+    if (jeFraze(veta)) {                                              // bez čínské nápovědy; dialog a zvuk až po odpovědi
+      veta.obmena = veta.situace[Math.floor(pol.vetaIndex / pol.vety.length) % veta.situace.length];
+      karta.appendChild(situaceEl(veta.obmena));
+      nabidni(pol, veta, karta, el('span'));
+      return;
+    }
     var v = el('div', 'veta'), i = veta.veta.indexOf(spravna);
     var mezera = el('span', 'mezera', ' ');
     var bublina = el('div', 'nove-bublina');
@@ -287,6 +335,10 @@
     var nap = el('div', 'napoveda'), b = el('button', '', 'Nápověda: pinyin');
     b.onclick = function () { nap.innerHTML = ''; nap.appendChild(pinyinNapovedy(veta)); };
     nap.appendChild(b); karta.appendChild(nap);
+    nabidni(pol, veta, karta, mezera);
+  }
+
+  function nabidni(pol, veta, karta, mezera) {
     var mriz = el('div', 'volby'); karta.appendChild(mriz);
     var okno = el('div', 'okno'); karta.appendChild(okno);
     volby(veta).forEach(function (moznost) {
@@ -307,7 +359,9 @@
       opakovano[pol.klic] = 1;
       fronta.push({ klic: pol.klic, slovo: pol.slovo, k: pol.k, typ: pol.typ, spravne: 0, vety: pol.vety, vetaIndex: pol.vetaIndex + 1 });
     }
-    if (ok || rezim !== 'hodina') zapis({ akce: 'vety_odpoved', klic: pol.klic, id: veta.id, ok: ok ? '1' : '0', rezim: rezim });
+    var odp = { akce: 'vety_odpoved', klic: pol.klic, id: veta.id, ok: ok ? '1' : '0', rezim: rezim };
+    if (!ok) odp.vybral = moznost;                            // co student vybral špatně (v Hodině se chyba do pokroku nepočítá)
+    zapis(odp);
     var stav = ok ? Math.min((pol.spravne || 0) + 1, 3) : 0;
     oknoPoOdpovedi(okno, pol, veta, ok, moznost, mriz, stav);
   }
@@ -322,6 +376,7 @@
     s.appendChild(el('span', 'c', info.c || ''));
     okno.appendChild(s);
     var cv = el('div', 'celaveta');
+    if (jeFraze(veta)) cv.appendChild(dialogEl(veta.veta, spravna));
     cv.appendChild(pinyinBarevne(veta.vetaPinyin || '', el('div', 'vp')));
     cv.appendChild(el('div', 'vc', veta.preklad || ''));
     okno.appendChild(cv);
@@ -341,21 +396,21 @@
       : 'Umím = 3× správně ve 3 různých dnech.')).style.cssText = 'color:#737b8c;font-size:12px;margin-top:4px';
     s.onclick = function () { vic.style.display = vic.style.display === 'block' ? 'none' : 'block'; };
     var tl = el('div', 'tlacitka'); okno.appendChild(tl);
-    var bV = el('button', '', 'Přehrát větu'); bV.onclick = function () { mluv(veta.veta); }; tl.appendChild(bV);
-    var bS = el('button', '', 'Přehrát slovo'); bS.onclick = function () { mluv(veta.slovo); }; tl.appendChild(bS);
+    var bV = el('button', '', jeFraze(veta) ? 'Přehrát dialog' : 'Přehrát větu'); bV.onclick = function () { mluv(veta.veta); }; tl.appendChild(bV);
+    var bS = el('button', '', jeFraze(veta) ? 'Přehrát frázi' : 'Přehrát slovo'); bS.onclick = function () { mluv(veta.slovo); }; tl.appendChild(bS);
     var bN = el('button', '', 'Nahlásit'); tl.appendChild(bN);
     var bD = el('button', 'hlavni', 'Další ▶'); tl.appendChild(bD);
     bD.onclick = function () { pozice++; ukaz(); };
     var nh = el('div', 'nahlasit'); okno.appendChild(nh);
     bN.onclick = function () {
       nh.style.display = 'block'; nh.innerHTML = '';
-      nh.appendChild(el('div', '', 'Které slovo by podle tebe do věty také pasovalo?'));
+      nh.appendChild(el('div', '', jeFraze(veta) ? 'Která odpověď by se podle tebe také hodila?' : 'Které slovo by podle tebe do věty také pasovalo?'));
       var mz = el('div', 'moznosti'); nh.appendChild(mz);
       Array.prototype.forEach.call(mriz.children, function (t) {
         if (t.textContent === spravna) return;
         var x = el('button', '', t.textContent); mz.appendChild(x);
         x.onclick = function () {
-          zapis({ akce: 'vety_nahlasit', id: veta.id, slovo: t.textContent, veta: veta.veta.replace(spravna, '_') });
+          zapis({ akce: 'vety_nahlasit', id: veta.id, slovo: t.textContent, veta: (jeFraze(veta) ? '(' + veta.obmena.pokyn + ') ' : '') + veta.veta.replace(spravna, '_') });
           nh.innerHTML = ''; nh.appendChild(el('div', '', 'Díky, nahlášeno (' + t.textContent + '). Lektorka větu zkontroluje.'));
           bN.disabled = true;
         };
@@ -364,11 +419,14 @@
     mluv(veta.veta);
   }
 
+  // v rozvrhu studenta nejsou žádné věty (neposlané) – odlišit od „na dnes hotovo“ (23. 12. 2026)
+  function bezVet() { return rezim === 'hodina' ? !(data.lekce || []).length : data.celkem === 0; }
+
   function konec() {
     obsah.innerHTML = '';
     var k = el('div', 'karta konec'); obsah.appendChild(k);
     if (!fronta.length) {
-      k.appendChild(el('div', '', rezim === 'hodina' ? 'K této lekci zatím nejsou žádné věty.' : 'Na dnes je hotovo – nic dalšího k opakování.'));
+      k.appendChild(el('div', '', bezVet() ? 'Věty zatím nejsou připravené, napiš lektorce.' : rezim === 'hodina' ? 'K této lekci zatím nejsou žádné věty.' : 'Na dnes je hotovo – nic dalšího k opakování.'));
       return;
     }
     k.appendChild(el('div', 'velke', spravne + ' / ' + odpovezeno));
@@ -387,11 +445,15 @@
     if (rezim === 'hodina') { param.rezim = 'hodina'; if (lekce) param.lekce = lekce; }
     odeslatFrontu().then(function () { return volej(param); }).then(function (v) {
       data = v; pozice = 0; spravne = 0; odpovezeno = 0; opakovano = {};
-      fronta = (v.polozky || []).map(function (p) { p.vetaIndex = 0; return p; });
+      fronta = (v.polozky || []).map(function (p) {
+        p.vetaIndex = 0;
+        // fráze: 1. den nejpřímější pokyn, další dny další (věty podle ID, pak další řádky Situace)
+        if (p.vety.every(jeFraze)) { p.vety.sort(function (a, b) { return a.id < b.id ? -1 : 1; }); p.vetaIndex = p.spravne || 0; }
+        return p; });
       var sel = document.getElementById('lekce');
       sel.innerHTML = '';
       (v.lekce || []).forEach(function (l) { var o = el('option', '', 'Lekce ' + l); o.value = l; if (l === v.vybranaLekce) o.selected = true; sel.appendChild(o); });
-      document.getElementById('podtitul').textContent = rezim === 'hodina'
+      document.getElementById('podtitul').textContent = bezVet() ? '' : rezim === 'hodina'
         ? 'Hodina – lekce ' + v.vybranaLekce + ' · ' + fronta.length + ' vět (bez opakování v intervalech)'
         : 'Dnes ' + fronta.length + ' vět' + (v.umi ? ' · umíš už ' + v.umi + ' z ' + v.celkem : '');
       ukaz();
@@ -419,6 +481,28 @@
     document.querySelector('h1').textContent = 'Kontrola vět';
     obsah.innerHTML = ''; obsah.appendChild(el('p', 'podtitul', 'Načítám věty …'));
     var vs = [], hotovo = {}, i = 0, preskocene = {};               // přeskočené jen v tomto otevření – příště přijdou znovu
+    // 25. 12. 2026 (Mikaila): Nejnovější = po kolech (0 = poslední hodina každého studenta, 1 = předchozí …, -1 = nemá ji žádný student);
+    // na konci kola zastávka s tlačítkem na další. Od začátku = všechny věty v pořadí hodin plánu (jako dřív).
+    var vsechny = [], kola = [], kolo = null, nejnovejsi = true;
+    var prep = el('div', 'rezimy'), bNej = el('button', 'vybrany', 'Nejnovější'), bZac = el('button', '', 'Od začátku');
+    prep.appendChild(bNej); prep.appendChild(bZac); prep.style.display = 'none';
+    obsah.parentNode.insertBefore(prep, document.querySelector('.lista'));
+    bNej.onclick = function () { prepni(true); }; bZac.onclick = function () { prepni(false); };
+    function zbyvaV(k) { return vsechny.filter(function (v) { return v.kolo === k && !hotovo[v.id]; }).length; }
+    function dalsiKolo() {                                          // nejbližší další kolo, kde je co kontrolovat
+      for (var j = kola.indexOf(kolo) + 1; j < kola.length; j++) if (zbyvaV(kola[j])) return kola[j];
+      return null;
+    }
+    function nastavKolo(k) { kolo = k; vs = vsechny.filter(function (v) { return v.kolo === k; }); i = dalsi(); }
+    function prepni(nej) {
+      nejnovejsi = nej; preskocene = {};
+      bNej.className = nej ? 'vybrany' : ''; bZac.className = nej ? '' : 'vybrany';
+      if (nej) { var k = kola.filter(zbyvaV)[0]; nastavKolo(k === undefined ? kola[kola.length - 1] : k); }
+      else { kolo = null; vs = vsechny; i = dalsi(); }
+      ukazK();
+    }
+    function nazevKola(k) { return k === -1 ? 'Z hodin, které ještě nikdo neměl,' : k === kola[0] && k === 0 ? 'Z poslední hodiny' : 'Ze starší lekce'; }
+    function sklon(n) { return n + (n === 1 ? ' věta' : n > 1 && n < 5 ? ' věty' : ' vět'); }
     function pocetHotovo() { return vs.filter(function (v) { return hotovo[v.id]; }).length; }
     function dalsi() {                                              // první věta, kterou lektorka ještě neprošla ani nepřeskočila
       for (var j = 0; j < vs.length; j++) if (!hotovo[vs[j].id] && !preskocene[vs[j].id]) return j;
@@ -426,12 +510,26 @@
     }
     function ukazK() {
       document.getElementById('lista').style.width = (vs.length ? Math.round(100 * pocetHotovo() / vs.length) : 0) + '%';
-      document.getElementById('podtitul').textContent = 'Zkontrolováno ' + pocetHotovo() + ' z ' + vs.length;
+      var celkem = vsechny.filter(function (v) { return hotovo[v.id]; }).length + ' z ' + vsechny.length;
+      document.getElementById('podtitul').textContent = kolo === null ? 'Zkontrolováno ' + celkem
+        : nazevKola(kolo) + ' zbývá ' + (vs.length - pocetHotovo()) + ' · celkem zkontrolováno ' + celkem;
       obsah.innerHTML = '';
       if (i >= vs.length) {
         var k = el('div', 'karta konec'); obsah.appendChild(k);
-        k.appendChild(el('div', 'velke', 'Hotovo'));
         var pp = vs.filter(function (v) { return !hotovo[v.id]; }).length;
+        if (kolo !== null) {
+          var dk = dalsiKolo();
+          k.appendChild(el('div', 'vysledek' + (pp ? '' : ' ok'), kolo === -1 ? (pp ? 'Konec seznamu.' : 'Všechny věty jsou zkontrolované.')
+            : (kolo === 0 ? 'Poslední hodina' : 'Lekce') + (pp ? ' je projitá.' : ' je zkontrolovaná.')));
+          if (pp) k.appendChild(el('div', '', 'Přeskočeno: ' + sklon(pp) + '.'));
+          var tk = el('div', 'tlacitka'); tk.style.flexDirection = 'column'; k.appendChild(tk);
+          if (pp) { var bq = el('button', '', 'Projít přeskočené'); bq.onclick = function () { preskocene = {}; i = dalsi(); ukazK(); }; tk.appendChild(bq); }
+          if (dk !== null) { var bd = el('button', 'hlavni', (dk === -1 ? 'Pokračovat hodinami, které ještě nikdo neměl' : 'Pokračovat předchozí lekcí') + ' (' + sklon(zbyvaV(dk)) + ')');
+            bd.onclick = function () { nastavKolo(dk); ukazK(); }; tk.appendChild(bd); }
+          if (vs.length) { var bzk = el('button', '', '◀ Zpět na poslední větu'); bzk.onclick = function () { i = vs.length - 1; ukazK(); }; tk.appendChild(bzk); }
+          return;
+        }
+        k.appendChild(el('div', 'velke', 'Hotovo'));
         k.appendChild(el('div', '', !vs.length ? 'Žádné věty ke kontrole.' : (pp ? 'Přeskočeno ' + pp + (pp === 1 ? ' věta' : pp < 5 ? ' věty' : ' vět') +
           ' – při příštím otevření přijdou na řadu jako první.' : 'Všech ' + vs.length + ' vět je zkontrolováno.')));
         if (vs.length) { var tl0 = el('div', 'tlacitka'); k.appendChild(tl0);
@@ -442,10 +540,12 @@
       var v = vs[i], spravna = v.doplnit || v.slovo;
       var karta = el('div', 'karta'); obsah.appendChild(karta);
       karta.appendChild(el('div', 'k-pozice', 'Věta ' + (i + 1) + ' z ' + vs.length));
-      var meta = el('div', 'meta', v.id + ' · ' + v.slovo + ' K' + v.k + (v.hodina ? ' · hodina ' + v.hodina : ' · slovo studenta') + ' ');
+      var meta = el('div', 'meta', v.id + ' · ' + v.slovo + ' K' + v.k + (v.hodina ? ' · hodina plánu ' + v.hodina : ' · slovo studenta') +
+        (v.komu ? ' · ' + v.komu : '') + ' ');
       if (v.stav && v.stav !== 'ano') meta.appendChild(el('span', 'stav-znacka', v.stav === 'opravit' ? 'k opravě' : 'neschváleno'));
       if (hotovo[v.id]) meta.appendChild(el('span', 'stav-znacka', hotovo[v.id] === 'ok' ? 'už v pořádku' : 'už nahlášeno'));
       karta.appendChild(meta);
+      (v.situace || []).forEach(function (ob) { karta.appendChild(situaceEl(ob, true)); });   // fráze: jak ji uvidí student (všechny obměny)
       var vt = el('div', 'veta'), p = v.veta.indexOf(spravna);
       if (p < 0) vt.textContent = v.veta;
       else { vt.appendChild(document.createTextNode(v.veta.slice(0, p))); vt.appendChild(el('span', 'spravne-slovo', spravna));
@@ -504,7 +604,12 @@
       };
     }
     odeslatFrontu().then(function () { return volej({ akce: 'vety_kontrola' }); }).then(function (r) {
-      vs = r.vety || []; hotovo = r.hotovo || {}; i = dalsi(); ukazK();
+      vsechny = r.vety || []; hotovo = r.hotovo || {};
+      vsechny.forEach(function (v) { if (typeof v.kolo !== 'number') v.kolo = -1; });
+      kola = vsechny.map(function (v) { return v.kolo; }).filter(function (k, j, a) { return a.indexOf(k) === j; })
+        .sort(function (a, b) { return (a < 0) - (b < 0) || a - b; });
+      if (kola.some(function (k) { return k >= 0; })) { prep.style.display = ''; prepni(true); }
+      else { vs = vsechny; i = dalsi(); ukazK(); }                  // pořadí podle studentů ještě nebylo odeslané
     }).catch(function (e) { chyba('Věty se nepodařilo načíst (' + (e && e.message || e) + ').'); });
   }
 
