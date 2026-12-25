@@ -11,7 +11,7 @@
   U55 (21. 12. 2026): věta může mít jedno slovo, které student zatím nemá – ukáže se oranžově s přerušovaným podtržením,
   klik = nápověda podle nastavení lektorky (data.napoveda: oboji / pinyin / nic). Režim kontroly vět lektorkou:
   vety.html?k=<klíč Kontrola-…>&rezim=kontrola (každá věta jednou, V pořádku / Nahlásit, pamatuje si místo).
-  25. 12. 2026: ustálené fráze (věta má Situaci) – místo věty s mezerou pokyn, ikony a bublina, na výběr celé fráze; dialog až po
+  25. 12. 2026: ustálené fráze (věta má Situaci) – místo věty s mezerou ikony, bublina druhého, pokyn a bublina studenta, na výběr celé fráze; dialog až po
   odpovědi. Kontrola vět jde od poslední hodiny studentů (Nejnovější / Od začátku). Špatná odpověď pošle i to, co student vybral.
 -->
 <html lang="cs">
@@ -89,17 +89,27 @@
   .nove-bublina .repro { margin-left: 8px; border: 1px solid #f0c48a; background: #fff; border-radius: 50%; width: 30px; height: 30px;
                          cursor: pointer; font-size: 15px; line-height: 1; vertical-align: middle; padding: 0; }
   .nove-pozn { text-align: center; font-size: 12px; color: #c25b00; margin-bottom: 4px; }
-  /* ustálená fráze: pokyn, ikony, bublina s ocáskem nahoru (co řekne druhý člověk), 25. 12. 2026 */
-  .pokyn { text-align: center; font-size: 21px; font-weight: 700; margin: 4px 0 10px; }
+  /* ustálená fráze: ikony, bublina druhého člověka (ocásek nahoru k hlavě), kurzívou pokyn a bublina studenta
+     (ocásek dolů doprava ke studentovi), do které se doplní vybraná fráze; 25. 12. 2026 */
   .ikony { text-align: center; font-size: 52px; line-height: 1.15; letter-spacing: 6px; }
-  .rekne { position: relative; width: fit-content; max-width: 90%; margin: 14px auto 4px; padding: 9px 18px; border-radius: 16px;
-           background: #fff4ee; border: 1.5px solid #efb9a2; color: #c8401a; font-size: 19px; font-weight: 700; text-align: center; }
+  .rekne, .student { position: relative; width: fit-content; max-width: 90%; margin: 14px auto 0; padding: 9px 18px; border-radius: 16px; text-align: center; }
+  .rekne { background: #fff4ee; border: 1.5px solid #efb9a2; color: #c8401a; font-size: 19px; font-weight: 700; }
   .rekne::before { content: ''; position: absolute; top: -9px; left: 50%; margin-left: -8px; width: 14px; height: 14px; background: #fff4ee;
                    border-left: 1.5px solid #efb9a2; border-top: 1.5px solid #efb9a2; transform: rotate(45deg); }
   .rekne.vlevo::before { left: calc(50% - 34px); }
-  .mini .pokyn { font-size: 16px; margin: 2px 0; } .mini .ikony { font-size: 28px; }
+  .pokyn { text-align: center; font-size: 17px; font-style: italic; color: #5f6778; margin: 20px 0 6px; }
+  .student { margin: 0 auto 24px; min-width: 170px; min-height: 58px; background: #eef2fb; border: 1.5px solid #a9b9dd; color: var(--akcent);
+             font: 27px/1.4 "KaiTi", "STKaiti", serif; transition: background .3s, border-color .3s; }
+  .student::after { content: ''; position: absolute; bottom: -13px; right: 20px; width: 22px; height: 14px; background: inherit;
+                    clip-path: polygon(0 0, 68% 0, 100% 100%); }
+  .student::before { content: ''; position: absolute; bottom: -16px; right: 18px; width: 26px; height: 16px; background: #a9b9dd;
+                     clip-path: polygon(0 0, 70% 0, 100% 100%); }
+  .student.ok { background: #e3f4ec; border-color: var(--hotovo); color: #17694c; } .student.ok::before { background: var(--hotovo); }
+  .student.spatne { background: #fbeaea; border-color: var(--spatne); color: var(--spatne); } .student.spatne::before { background: var(--spatne); }
+  .mini .ikony { font-size: 28px; } .mini .pokyn { font-size: 15px; margin: 10px 0 4px; }
   .mini .rekne { font-size: 15px; padding: 5px 14px; margin-top: 10px; } .mini .rekne.vlevo::before { left: calc(50% - 22px); }
-  .mini { padding: 6px 0 10px; border-bottom: 1px solid var(--cara); margin-bottom: 8px; }
+  .mini .student { font-size: 21px; padding: 4px 14px; min-width: 120px; min-height: 0; margin-bottom: 18px; }
+  .mini { padding: 6px 0 4px; border-bottom: 1px solid var(--cara); margin-bottom: 8px; }
   .dialog { font: 25px/1.45 "KaiTi", "STKaiti", serif; margin: 6px 0; }
   .dialog .doplneno { color: var(--hotovo); }
   /* kontrola lektorkou */
@@ -284,14 +294,15 @@
     return obal;
   }
 
-  // ---------- ustálená fráze (25. 12. 2026): pokyn + ikony + bublina místo věty s mezerou ----------
+  // ---------- ustálená fráze (25. 12. 2026): ikony, bublina druhého, pokyn a bublina studenta místo věty s mezerou ----------
   function jeFraze(veta) { return !!(veta.situace && veta.situace.length); }
-  function situaceEl(ob, mala) {
+  function situaceEl(ob, mala, fraze) {
     var o = el('div', mala ? 'mini' : '');
-    o.appendChild(el('div', 'pokyn', ob.pokyn));
     var ik = el('div', 'ikony', ob.ikony); ik.setAttribute('aria-hidden', 'true'); o.appendChild(ik);
     var zn = ob.ikony.match(/\p{Extended_Pictographic}(\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*/gu) || [];
     if (ob.rekne) o.appendChild(el('div', 'rekne' + (zn.length > 1 ? ' vlevo' : ''), '„' + ob.rekne + '“'));   // ocásek míří na hlavu
+    o.appendChild(el('div', 'pokyn', ob.pokyn));
+    o.bublina = el('div', 'student' + (fraze ? ' ok' : ''), fraze || '\u00a0'); o.appendChild(o.bublina);     // prázdná = čeká na odpověď
     return o;
   }
   function dialogEl(text, spravna) {                                  // „A — B“ = každá replika na vlastním řádku, fráze zeleně
@@ -316,8 +327,8 @@
     var karta = el('div', 'karta'); obsah.appendChild(karta);
     if (jeFraze(veta)) {                                              // bez čínské nápovědy; dialog a zvuk až po odpovědi
       veta.obmena = veta.situace[Math.floor(pol.vetaIndex / pol.vety.length) % veta.situace.length];
-      karta.appendChild(situaceEl(veta.obmena));
-      nabidni(pol, veta, karta, el('span'));
+      var sit = situaceEl(veta.obmena); karta.appendChild(sit);
+      nabidni(pol, veta, karta, sit.bublina);
       return;
     }
     var v = el('div', 'veta'), i = veta.veta.indexOf(spravna);
@@ -353,7 +364,10 @@
       t.disabled = true;
       if (t.textContent === spravna) t.className = 'ok'; else if (t.textContent === moznost) t.className = 'spatne';
     });
-    mezera.className = 'doplneno' + (ok ? '' : ' spatne-slovo'); mezera.textContent = spravna;
+    if (jeFraze(veta)) {                                      // do bubliny vybraná fráze; po chybě ji za chvíli vystřídá správná
+      mezera.className = 'student ' + (ok ? 'ok' : 'spatne'); mezera.textContent = moznost;
+      if (!ok) setTimeout(function () { mezera.className = 'student ok'; mezera.textContent = spravna; }, 1500);
+    } else { mezera.className = 'doplneno' + (ok ? '' : ' spatne-slovo'); mezera.textContent = spravna; }
     odpovezeno++; if (ok) spravne++;
     if (!ok && !opakovano[pol.klic]) {                        // chyba: ještě jednou na konci sezení (jiná věta, když je)
       opakovano[pol.klic] = 1;
@@ -545,7 +559,7 @@
       if (v.stav && v.stav !== 'ano') meta.appendChild(el('span', 'stav-znacka', v.stav === 'opravit' ? 'k opravě' : 'neschváleno'));
       if (hotovo[v.id]) meta.appendChild(el('span', 'stav-znacka', hotovo[v.id] === 'ok' ? 'už v pořádku' : 'už nahlášeno'));
       karta.appendChild(meta);
-      (v.situace || []).forEach(function (ob) { karta.appendChild(situaceEl(ob, true)); });   // fráze: jak ji uvidí student (všechny obměny)
+      (v.situace || []).forEach(function (ob) { karta.appendChild(situaceEl(ob, true, spravna)); });   // fráze: jak ji uvidí student (všechny obměny)
       var vt = el('div', 'veta'), p = v.veta.indexOf(spravna);
       if (p < 0) vt.textContent = v.veta;
       else { vt.appendChild(document.createTextNode(v.veta.slice(0, p))); vt.appendChild(el('span', 'spravne-slovo', spravna));
